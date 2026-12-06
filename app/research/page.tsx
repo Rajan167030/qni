@@ -15,7 +15,7 @@ export default function ResearchPage() {
             Back to Home
           </Link>
           <span className="font-mono text-xs text-foreground/40 uppercase tracking-widest">
-            QNI / Research & Student Support
+            QNG / Research & Student Support
           </span>
         </div>
       </div>

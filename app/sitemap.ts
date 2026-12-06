@@ -7,6 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '',
     '/about',
     '/events',
+    '/winter-school',
     '/gallery',
     '/team',
     '/blog',

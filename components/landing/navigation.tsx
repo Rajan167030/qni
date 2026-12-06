@@ -6,10 +6,32 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Menu, X, Sparkles, ArrowRight, User, LogOut } from "lucide-react";
 import SpecularButton from "@/components/ui/SpecularButton";
+import { Liquid, type Colors } from "@/components/ui/button-1";
 import { getUserIdentity, clearUserIdentity, IDENTITY_EVENT, UserIdentity } from "@/lib/user-identity";
+
+const WINTER_SCHOOL_COLORS: Colors = {
+  color1: "#FFFFFF",
+  color2: "#1E10C5",
+  color3: "#9089E2",
+  color4: "#FCFCFE",
+  color5: "#F9F9FD",
+  color6: "#B2B8E7",
+  color7: "#0E2DCB",
+  color8: "#0017E9",
+  color9: "#4743EF",
+  color10: "#7D7BF4",
+  color11: "#0B06FC",
+  color12: "#C5C1EA",
+  color13: "#1403DE",
+  color14: "#B6BAF6",
+  color15: "#C1BEEB",
+  color16: "#290ECB",
+  color17: "#3F4CC0",
+};
 
 const navLinks = [
   { name: "Events", href: "/events" },
+  { name: "Winter School", href: "/winter-school" },
   { name: "Research", href: "/research" },
   { name: "Blog", href: "/blog" },
   { name: "Team", href: "/team" },
@@ -20,6 +42,7 @@ const navLinks = [
 export function Navigation() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isWinterHovered, setIsWinterHovered] = useState(false);
   const [identity, setIdentity] = useState<UserIdentity | null>(null);
 
   useEffect(() => {
@@ -76,17 +99,65 @@ export function Navigation() {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-12">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                href={link.href}
-                className="text-sm text-foreground/70 hover:text-foreground transition-colors duration-300 relative group"
-              >
-                {link.name}
-                <span className="absolute -bottom-1 left-0 w-0 h-px bg-foreground transition-all duration-300 group-hover:w-full" />
-              </Link>
-            ))}
+          <div className="hidden md:flex items-center gap-8 lg:gap-10">
+            {navLinks.map((link) => {
+              const isWinterSchool = link.href === "/winter-school";
+              if (isWinterSchool) {
+                return (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onMouseEnter={() => setIsWinterHovered(true)}
+                    onMouseLeave={() => setIsWinterHovered(false)}
+                    className="relative inline-flex h-9 items-center justify-center rounded-xl border border-foreground/80 bg-white px-4 group transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute w-[112%] h-[128%] top-[8%] left-1/2 -translate-x-1/2 filter blur-[14px] opacity-60"
+                    >
+                      <span className="absolute inset-0 rounded-xl bg-[#d9d9d9] filter blur-[6px]" />
+                      <div className="relative w-full h-full overflow-hidden rounded-xl">
+                        <Liquid isHovered={isWinterHovered} colors={WINTER_SCHOOL_COLORS} />
+                      </div>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[40%] w-[92%] h-[112%] rounded-xl bg-[#010128] filter blur-[7px]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
+                    >
+                      <span className="absolute inset-0 rounded-xl bg-[#d9d9d9]" />
+                      <span className="absolute inset-0 rounded-xl bg-black" />
+                      <Liquid isHovered={isWinterHovered} colors={WINTER_SCHOOL_COLORS} />
+                      {[1, 2, 3, 4, 5].map((i) => (
+                        <span
+                          key={i}
+                          className={`absolute inset-0 rounded-xl border-solid border-[2px] border-white/35 mix-blend-overlay filter ${
+                            i <= 2 ? "blur-[3px]" : i === 3 ? "blur-[5px]" : "blur-[4px]"
+                          }`}
+                        />
+                      ))}
+                      <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[40%] w-[70.8%] h-[42.85%] rounded-xl filter blur-[12px] bg-[#006]" />
+                    </div>
+                    <span className="relative z-10 text-sm font-semibold tracking-wide text-white whitespace-nowrap">
+                      {link.name}
+                    </span>
+                  </Link>
+                );
+              }
+              return (
+                <Link
+                  key={link.name}
+                  href={link.href}
+                  className="text-sm text-foreground/70 hover:text-foreground transition-colors duration-300 relative group whitespace-nowrap"
+                >
+                  {link.name}
+                  <span className="absolute -bottom-1 left-0 w-0 h-px bg-foreground transition-all duration-300 group-hover:w-full" />
+                </Link>
+              );
+            })}
           </div>
 
           {/* Desktop CTA - Join Us button, or the visitor's name once identified */}
@@ -186,23 +257,53 @@ export function Navigation() {
           </button>
 
           {/* Navigation Links */}
-          <div className="flex-1 flex flex-col justify-start gap-8 mt-4 relative z-10">
-            {navLinks.map((link, i) => (
-              <Link
-                key={link.name}
-                href={link.href}
-                onClick={() => setIsMobileMenuOpen(false)}
-                className={`text-4xl font-display font-medium text-foreground hover:text-muted-foreground transition-all duration-500 flex items-center justify-between group ${
-                  isMobileMenuOpen 
-                    ? "opacity-100 translate-y-0" 
-                    : "opacity-0 translate-y-8"
-                }`}
-                style={{ transitionDelay: isMobileMenuOpen ? `${100 + i * 100}ms` : "0ms" }}
-              >
-                {link.name}
-                <ArrowRight className="w-6 h-6 opacity-0 -translate-x-4 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
-              </Link>
-            ))}
+          <div className="flex-1 flex flex-col justify-start gap-6 mt-4 relative z-10">
+            {navLinks.map((link, i) => {
+              const isWinterSchool = link.href === "/winter-school";
+              if (isWinterSchool) {
+                return (
+                  <Link
+                    key={link.name}
+                    href={link.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`relative flex h-14 items-center justify-between rounded-xl border border-foreground/80 bg-white px-5 group overflow-hidden transition-all duration-500 ${
+                      isMobileMenuOpen
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 translate-y-8"
+                    }`}
+                    style={{ transitionDelay: isMobileMenuOpen ? `${100 + i * 100}ms` : "0ms" }}
+                  >
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+                      <span className="absolute inset-0 rounded-xl bg-black" />
+                      <Liquid isHovered={isWinterHovered} colors={WINTER_SCHOOL_COLORS} />
+                      <span className="absolute inset-0 rounded-xl border-[2px] border-white/35 mix-blend-overlay blur-[3px]" />
+                    </div>
+                    <span className="relative z-10 text-2xl font-display font-semibold tracking-wide text-white">
+                      {link.name}
+                    </span>
+                    <ArrowRight className="relative z-10 w-5 h-5 text-white transition-transform duration-300 group-hover:translate-x-1" />
+                  </Link>
+                );
+              }
+              return (
+                <Link
+                  key={link.name}
+                  href={link.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`text-4xl font-display font-medium text-foreground hover:text-muted-foreground transition-all duration-500 flex items-center justify-between group ${
+                    isMobileMenuOpen 
+                      ? "opacity-100 translate-y-0" 
+                      : "opacity-0 translate-y-8"
+                  }`}
+                  style={{ transitionDelay: isMobileMenuOpen ? `${100 + i * 100}ms` : "0ms" }}
+                >
+                  <span className="relative z-10 flex items-center gap-3">
+                    {link.name}
+                  </span>
+                  <ArrowRight className="relative z-10 w-6 h-6 opacity-0 -translate-x-4 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
+                </Link>
+              );
+            })}
           </div>
           
           {/* Bottom CTA */}
