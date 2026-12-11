@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import {
@@ -23,7 +22,11 @@ type TeammateKey = keyof typeof passportTeammates;
 
 const teammateKeys: TeammateKey[] = ["a", "b"];
 
-export function ProofMentorsFaqSection() {
+interface ProofFaqSectionProps {
+  onApplyClick: (triggerEl: HTMLElement | null) => void;
+}
+
+export function ProofFaqSection({ onApplyClick }: ProofFaqSectionProps) {
   const [activeTeammate, setActiveTeammate] = useState<TeammateKey>("a");
   const record = passportTeammates[activeTeammate];
 
@@ -100,10 +103,10 @@ export function ProofMentorsFaqSection() {
                     </div>
                     <div className="min-w-0">
                       <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                        Mentor
+                        Format
                       </dt>
                       <dd className="mt-1 break-words font-mono text-sm text-foreground">
-                        [TBD]
+                        Online
                       </dd>
                     </div>
                     <div className="min-w-0 sm:col-span-2">
@@ -188,48 +191,6 @@ export function ProofMentorsFaqSection() {
         </ScrollReveal>
       </SectionFrame>
 
-      {/* For Mentors & Researchers */}
-      <SectionFrame
-        id="mentors"
-        title="You set the question. QNG runs the scaffolding."
-      >
-        <div className="rounded-3xl bg-foreground p-7 text-background shadow-xl sm:p-10 lg:p-12">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1.3fr_0.7fr]">
-            <div className="min-w-0 space-y-4 text-center lg:text-left">
-              <p className="text-sm leading-relaxed text-background/85 sm:text-base">
-                Define the problem and guide the research; QNG handles screening, onboarding,
-                bi-weekly syncs, and baseline enforcement.
-              </p>
-
-              <p className="border-t border-background/15 pt-4 text-sm leading-relaxed text-background/85">
-                Mentors earn a{" "}
-                <span className="font-medium text-background">
-                  QNG Mentorship Contribution Certificate
-                </span>{" "}
-                and optional{" "}
-                <span className="font-medium text-background">
-                  Mentorship &amp; Research Contribution Record
-                </span>
-                . Schedule: <span className="font-mono text-xs">[TBD]</span>.
-              </p>
-            </div>
-
-            <div className="flex min-w-0 flex-col items-center gap-3 text-center lg:items-end lg:text-right">
-              <Link
-                href="/contact"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-background px-6 text-sm font-medium text-foreground shadow-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background focus-visible:ring-offset-2 focus-visible:ring-offset-foreground"
-              >
-                Submit a Project Charter
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <p className="font-mono text-[11px] leading-relaxed text-background/70">
-                Contact · Subject: Project Charter
-              </p>
-            </div>
-          </div>
-        </div>
-      </SectionFrame>
-
       {/* Apply Status Card */}
       <section
         id="apply"
@@ -239,14 +200,24 @@ export function ProofMentorsFaqSection() {
         <ScrollReveal className="mx-auto max-w-[1200px]">
           <div className="rounded-3xl border border-foreground/15 bg-card p-8 text-center shadow-xs sm:p-12">
             <DraftBadge className="px-3.5 py-1 text-foreground">
-              Status · Opening Soon
+              Status · Applications Open
             </DraftBadge>
             <h2 className="mt-5 font-display text-3xl leading-tight text-foreground sm:text-4xl">
-              Student applications are opening soon.
+              Applications are open.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Dates, cohort size, and any fees will be posted here once published.
+              Two-week online program exploring Q4AI &amp; AI4Q. All participants who complete the program receive a certificate.
             </p>
+            <div className="mt-7 flex justify-center">
+              <button
+                type="button"
+                onClick={(e) => onApplyClick(e.currentTarget)}
+                className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-7 text-sm font-medium text-background shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <span>Apply for Winter School</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </ScrollReveal>
       </section>

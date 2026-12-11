@@ -3,7 +3,7 @@ export const pipelineSteps = [
     step: "01",
     stage: "Stage 1",
     title: "Learn (Part A)",
-    body: "Practical QML curriculum and hands-on coding labs.",
+    body: "Two-week online curriculum with expert-led lectures and hands-on coding sessions.",
   },
   {
     step: "02",
@@ -15,7 +15,7 @@ export const pipelineSteps = [
     step: "03",
     stage: "Stage 2",
     title: "Build (Part B)",
-    body: "3-month mentored project with bi-weekly syncs & review gates.",
+    body: "2-month online research project with bi-weekly syncs & review gates.",
   },
   {
     step: "04",
@@ -93,57 +93,9 @@ export const curriculumPhases = [
       {
         n: "10",
         title: "Winternship preparation & project pitches",
-        detail: "Reading project charters and pitching for selection.",
+        detail: "Research scoping and pitching for selection.",
       },
     ],
-  },
-] as const;
-
-export const charterFields = [
-  {
-    id: "title",
-    label: "Project Title",
-    body: "Fair classical comparison of a quantum kernel on a fixed benchmark.",
-  },
-  {
-    id: "question",
-    label: "Problem / Research Question",
-    body: "On one published dataset and frozen split, does a specified quantum kernel outperform a tuned classical SVM under finite shots and a stated noise model?",
-  },
-  {
-    id: "mentor",
-    label: "Named Mentor",
-    body: "[TBD]. Assigned before applications open (format preview only).",
-  },
-  {
-    id: "prereqs",
-    label: "Prerequisites",
-    body: "Winter School baseline modules, Python proficiency, and ability to read methods sections.",
-  },
-  {
-    id: "work",
-    label: "Expected Work",
-    body: "Implement target feature maps, train classical baselines on identical splits, run noise/shot sweeps, and maintain a reproducible lab notebook.",
-  },
-  {
-    id: "milestones",
-    label: "Milestones",
-    body: "Week 2: baseline plan locked · Week 6: midpoint gate · Week 12: final reproducibility submission.",
-  },
-  {
-    id: "deliverables",
-    label: "Deliverables",
-    body: "Clean GitHub repo, tuned classical baselines, arXiv-style preprint, individual contribution log, and reproducibility docs.",
-  },
-  {
-    id: "evaluation",
-    label: "Evaluation Criteria",
-    body: "Independent rerun success, fair classical tuning, and claims bounded by experimental evidence.",
-  },
-  {
-    id: "continuation",
-    label: "Possible Continuation (Never Guaranteed)",
-    body: "Follow-on work or publication support is [TBD] and never guaranteed.",
   },
 ] as const;
 
@@ -178,21 +130,21 @@ export const submissionGate = [
 export const credentialCards = [
   {
     index: "01",
-    tag: "Formal Credential",
-    title: "Winternship Certificate",
-    body: "Lists project title, role, mentor, and unique verification ID.",
+    tag: "Winter School",
+    title: "Certificate of Completion",
+    body: "Awarded to all participants who complete the QuantumXAI Winter School program.",
   },
   {
     index: "02",
     tag: "Technical Audit",
     title: "Verified Contribution Record",
-    body: "1–2 page audit detailing your code, experiments, and mentor evaluation.",
+    body: "1–2 page audit detailing your code, experiments, and technical evaluation.",
   },
   {
     index: "03",
-    tag: "Mentor Discretion",
+    tag: "Performance Based",
     title: "Earned Recommendation Letter",
-    body: "Issued strictly at mentor discretion from observed work—never automatic.",
+    body: "Issued based on observed research execution and technical rigor—never automatic.",
   },
 ] as const;
 
@@ -222,14 +174,14 @@ export const passportTeammates = {
 export const faqs = [
   {
     q: "Does completing the Winter School guarantee a Winternship slot?",
-    a: "No. Selection is project-specific and merit-based. Strong Part A work supports your application but never guarantees a seat.",
+    a: "No. Participants of the QuantumXAI Winter School receive priority consideration, and selection is merit-based and project-specific.",
   },
   {
     q: "How are Demo Day awards judged?",
     a: "An independent technical jury scores reproducibility, classical baselines, and rigor—never popularity voting or organizer bias.",
   },
   {
-    q: "Do all team members get the same certificate?",
-    a: "No. Each participant receives an individualized Verified Contribution Record documenting their specific artifacts and mentor evaluation.",
+    q: "Do all team members get the same Winternship record?",
+    a: "No. Each participant receives an individualized Verified Contribution Record documenting their specific artifacts and technical evaluation.",
   },
 ] as const;

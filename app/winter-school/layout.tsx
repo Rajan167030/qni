@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "QML Winter School & Winternship",
+  title: "QuantumXAI Winter School | Q4AI & AI4Q",
   description:
-    "A two-stage Quantum Machine Learning program: a practical Winter School, then a 3-month Winternship judged on classical baselines, reproducibility, and verified contribution records.",
+    "A two-week online intensive learning program featuring expert-led lectures, interactive sessions, and hands-on practical activities exploring Quantum for AI (Q4AI) and AI for Quantum (AI4Q). Applications open.",
   alternates: { canonical: "/winter-school" },
 };
 

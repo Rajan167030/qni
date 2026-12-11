@@ -1,44 +1,61 @@
-import { ArrowRight } from "lucide-react";
+"use client";
+
+import { ArrowRight, Check } from "lucide-react";
 import { InteractiveGrid } from "./InteractiveGrid";
 import { ScrollReveal, SectionFrame } from "./SectionFrame";
 import { pipelineSteps } from "./data";
 
+const PROGRAM_HIGHLIGHTS = [
+  "Expert-led lectures",
+  "Hands-on coding sessions",
+  "Quantum for AI (Q4AI)",
+  "AI for Quantum (AI4Q)",
+  "Networking with researchers and fellow learners",
+  "Opportunity to apply for a subsequent 2-month Research Winternship",
+] as const;
+
+interface HeroPipelineSectionProps {
+  onApplyClick: (triggerEl: HTMLElement | null) => void;
+}
+
 /**
  * Hero stage over the interactive 3D grid + 2-stage pipeline overview.
  */
-export function HeroPipelineSection() {
+export function HeroPipelineSection({ onApplyClick }: HeroPipelineSectionProps) {
   return (
     <>
       <section
         aria-labelledby="winter-school-hero-heading"
-        className="px-4 pb-12 pt-8 sm:px-6 lg:px-12 lg:pb-16 lg:pt-10"
+        className="px-4 pb-8 pt-2 sm:px-6 sm:pt-4 lg:px-12 lg:pb-12 lg:pt-5"
       >
-        <div className="relative mx-auto max-w-[1200px] overflow-hidden rounded-3xl border border-foreground/12 bg-card/85 px-6 py-14 text-center text-foreground shadow-[0_24px_64px_-32px_rgba(20,20,21,0.12)] sm:px-12 sm:py-20 lg:px-16 lg:py-24">
+        <div className="relative mx-auto max-w-[1200px] overflow-hidden rounded-3xl border border-foreground/12 bg-card/85 px-4 py-7 text-center text-foreground shadow-[0_24px_64px_-32px_rgba(20,20,21,0.12)] sm:px-10 sm:py-10 lg:px-14 lg:py-11">
           <InteractiveGrid />
           {/* Subtle orbital geometry behind the title */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden"
           >
-            <div className="absolute left-1/2 top-1/2 h-[320px] w-[320px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/[0.07] sm:h-[500px] sm:w-[500px] lg:h-[620px] lg:w-[620px]" />
-            <div className="absolute left-1/2 top-1/2 h-[200px] w-[200px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-foreground/[0.08] sm:h-[320px] sm:w-[320px] lg:h-[400px] lg:w-[400px]" />
+            <div className="absolute left-1/2 top-1/2 h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/[0.07] sm:h-[480px] sm:w-[480px] lg:h-[580px] lg:w-[580px]" />
+            <div className="absolute left-1/2 top-1/2 h-[190px] w-[190px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-foreground/[0.08] sm:h-[300px] sm:w-[300px] lg:h-[380px] lg:w-[380px]" />
           </div>
 
           <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center">
             {/* Autonomous spinning conic-gradient border with smooth rounded radius */}
-            <div className="relative inline-flex overflow-hidden rounded-2xl bg-foreground/15 p-[1.5px] shadow-xs">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center"
-              >
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="relative inline-flex overflow-hidden rounded-2xl bg-foreground/15 p-[1.5px] shadow-xs">
                 <span
-                  className="border-beam-spin-el h-[360px] w-[360px] shrink-0 bg-[conic-gradient(from_90deg_at_50%_50%,transparent_0%,transparent_72%,#141415_100%)]"
-                  style={{ animation: "border-beam-spin 3s linear infinite" }}
-                />
-              </span>
-              <span className="relative z-10 inline-flex items-center justify-center rounded-[14.5px] bg-white px-5 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-foreground">
-                Applications Opening Soon
-              </span>
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                >
+                  <span
+                    className="border-beam-spin-el h-[360px] w-[360px] shrink-0 bg-[conic-gradient(from_90deg_at_50%_50%,transparent_0%,transparent_72%,#141415_100%)]"
+                    style={{ animation: "border-beam-spin 3s linear infinite" }}
+                  />
+                </span>
+                <span className="relative z-10 inline-flex items-center justify-center rounded-[14.5px] bg-white px-4 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-foreground">
+                  Applications Open
+                </span>
+              </div>
             </div>
 
             <h1
@@ -47,30 +64,54 @@ export function HeroPipelineSection() {
                 textShadow:
                   "0 1px 0 rgba(255, 255, 255, 0.8), 0 12px 30px rgba(20, 20, 21, 0.14), 0 3px 8px rgba(20, 20, 21, 0.07)",
               }}
-              className="mt-7 font-display text-4xl leading-[1.03] tracking-tight text-foreground sm:text-6xl lg:text-7xl"
+              className="mt-4 font-display text-4xl leading-[1.02] tracking-tight text-foreground sm:text-5xl lg:text-6xl"
             >
-              QNG QML Winter School &amp; Winternship
+              QuantumXAI
             </h1>
 
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-xl">
-              Master QML fundamentals, benchmark fairly against classical baselines, and ship verified, reproducible research over 3 months.
+            <p className="mt-2 text-base font-medium leading-snug text-foreground sm:text-xl">
+              Winter School | Quantum for AI (Q4AI) &amp; AI for Quantum (AI4Q)
             </p>
 
-            <div className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-              <a
-                href="#apply"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-7 text-sm font-medium text-background shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:w-auto"
+            <p className="mt-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground sm:text-xs">
+              Organized by Quantum Nexus Global (QNG)
+            </p>
+
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+              A two-week intensive learning program featuring expert-led lectures,
+              interactive sessions, and hands-on practical activities exploring
+              the intersection of Quantum Computing and Artificial Intelligence.
+            </p>
+
+            <div className="mt-5 flex w-full items-center justify-center sm:w-auto">
+              <button
+                type="button"
+                onClick={(e) => onApplyClick(e.currentTarget)}
+                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-7 text-sm font-medium text-background shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-12 sm:w-auto"
               >
                 <span>Apply for Winter School</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
+              </button>
+            </div>
 
-              <a
-                href="#mentors"
-                className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-foreground/20 bg-white px-7 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:w-auto"
-              >
-                Propose a Project / Mentor
-              </a>
+            <div className="mt-6 w-full max-w-3xl rounded-2xl border border-foreground/12 bg-background/85 p-4 text-left sm:p-5">
+              <p className="font-mono text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
+                Program highlights:
+              </p>
+              <ul className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+                {PROGRAM_HIGHLIGHTS.map((highlight) => (
+                  <li
+                    key={highlight}
+                    className="flex items-start gap-2 text-xs leading-relaxed text-foreground sm:text-sm"
+                  >
+                    <Check
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-foreground/75"
+                      aria-hidden="true"
+                    />
+                    <span>{highlight}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>

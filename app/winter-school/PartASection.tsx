@@ -89,49 +89,46 @@ export function PartASection() {
           </div>
         </ScrollReveal>
 
-        {/* Right Column — Credential Tiers Panel */}
+        {/* Right Column — Format & Certificate Panel */}
         <ScrollReveal delayMs={90} className="flex h-full min-w-0">
           <div className="flex w-full min-w-0 flex-col justify-between rounded-3xl border border-foreground/12 bg-card p-6 shadow-xs sm:p-8">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                Credential Tiers
+                Format &amp; Certification
               </p>
               <h3 className="mt-2 font-display text-3xl leading-tight text-foreground">
-                What Part A certifies.
+                Online cohort, shared credential.
               </h3>
             </div>
 
             <div className="mt-6 flex flex-1 flex-col justify-between gap-4">
               <article className="rounded-2xl border border-foreground/12 bg-background p-5 sm:p-6">
                 <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
-                  Attendance route
+                  Delivery format
                 </p>
                 <h4 className="mt-2 font-display text-2xl leading-tight text-foreground">
-                  Certificate of Participation
+                  Online · Two-Week Intensive
                 </h4>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  Attendance only. Does not certify labs, assessments, or research output.
+                  Expert-led lectures, interactive sessions, and hands-on coding activities conducted online across Q4AI and AI4Q.
                 </p>
               </article>
 
               <article className="flex flex-1 flex-col justify-between rounded-2xl border border-foreground bg-foreground p-5 text-background shadow-md sm:p-6">
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-background/70">
-                    Labs &amp; assessments
+                    Program certificate
                   </p>
                   <h4 className="mt-2 font-display text-2xl leading-tight text-background">
                     Certificate of Completion
-                    <span className="mt-1 block text-lg text-background/70">
-                      + optional distinction
-                    </span>
                   </h4>
                   <p className="mt-2 text-sm leading-relaxed text-background/85">
-                    Requires completed labs and assessments.
+                    Awarded to all participants who complete the program.
                   </p>
                 </div>
 
                 <p className="mt-4 border-t border-background/20 pt-4 text-sm leading-relaxed text-background/95">
-                  Supports Winternship selection—never guarantees a project slot.
+                  Winter School participants also receive priority consideration when applying for the subsequent 2-month Research Winternship.
                 </p>
               </article>
             </div>
