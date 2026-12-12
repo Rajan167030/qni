@@ -1,9 +1,21 @@
+"use client";
+
+import { useRef, useState } from "react";
 import { HeroPipelineSection } from "./HeroPipelineSection";
 import { PartASection } from "./PartASection";
 import { PartBSection } from "./PartBSection";
-import { ProofMentorsFaqSection } from "./ProofMentorsFaqSection";
+import { ProofFaqSection } from "./ProofFaqSection";
+import { RegistrationDialog } from "./RegistrationDialog";
 
 export default function QmlProgram() {
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const triggerRef = useRef<HTMLElement | null>(null);
+
+  const handleApplyClick = (triggerEl: HTMLElement | null) => {
+    triggerRef.current = triggerEl;
+    setIsFormOpen(true);
+  };
+
   return (
     <div className="relative">
       {/* Vertical architectural drafting rails framing the centered 1200px column */}
@@ -17,10 +29,16 @@ export default function QmlProgram() {
         </div>
       </div>
 
-      <HeroPipelineSection />
+      <HeroPipelineSection onApplyClick={handleApplyClick} />
       <PartASection />
       <PartBSection />
-      <ProofMentorsFaqSection />
+      <ProofFaqSection onApplyClick={handleApplyClick} />
+
+      <RegistrationDialog
+        open={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        returnFocusTo={triggerRef.current}
+      />
     </div>
   );
 }

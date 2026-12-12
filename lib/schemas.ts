@@ -61,6 +61,61 @@ export interface IEventRegistration {
   createdAt: Date | string;
 }
 
+export interface IWinterSchoolRegistration {
+  id?: string;
+  schemaVersion: number;
+  fullName: string;
+  email: string;
+  country: string;
+  institution: string;
+  academicStatus:
+    | 'Undergraduate'
+    | "Master's"
+    | 'PhD'
+    | 'Postdoctoral Researcher'
+    | 'Industry Professional'
+    | 'Other';
+  academicStatusOther?: string;
+  fieldOfStudy: string;
+  quantumExperience:
+    | 'Beginner'
+    | 'Basic understanding'
+    | 'Intermediate'
+    | 'Advanced';
+  aiMlExperience:
+    | 'Beginner'
+    | 'Basic understanding'
+    | 'Intermediate'
+    | 'Advanced';
+  tools: Array<
+    | 'Python'
+    | 'Qiskit'
+    | 'PennyLane'
+    | 'PyTorch/TensorFlow'
+    | 'Other'
+    | 'None'
+  >;
+  toolsOther?: string;
+  primaryInterest: 'Q4AI' | 'AI4Q' | 'Both';
+  whyInterested: string;
+  hopesToGain: string;
+  winternshipInterest: 'Yes' | 'No';
+  linkedinUrl?: string;
+  githubUrl?: string;
+  howDidYouHear:
+    | 'LinkedIn'
+    | 'Instagram'
+    | 'X (Twitter)'
+    | 'WhatsApp / Telegram group'
+    | 'Friend or colleague'
+    | 'University / professor'
+    | 'Email / newsletter'
+    | 'Other';
+  howDidYouHearOther?: string;
+  additionalComments?: string;
+  createdAt: Date | string;
+}
+
 // Mongoose Schema Definitions Object for easy Mongoose model instantiation
 export const MongooseSchemaConfigs = {
   ContactInquiry: {
