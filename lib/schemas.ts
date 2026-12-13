@@ -114,6 +114,8 @@ export interface IWinterSchoolRegistration {
   howDidYouHearOther?: string;
   additionalComments?: string;
   createdAt: Date | string;
+  lastEmailedAt?: Date | string | null;
+  emailStatus?: 'sent' | 'not_sent';
 }
 
 // Mongoose Schema Definitions Object for easy Mongoose model instantiation

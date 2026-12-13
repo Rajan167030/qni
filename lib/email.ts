@@ -5,7 +5,7 @@
  * authentic human tone, and email client compatibility.
  */
 
-async function createTransporter() {
+export async function createEmailTransporter() {
   const user = process.env.EMAIL_FROM;
   const pass = process.env.EMAIL_PASS;
 
@@ -23,6 +23,10 @@ async function createTransporter() {
     console.warn('[Email] nodemailer not installed or unavailable.');
     return null;
   }
+}
+
+async function createTransporter() {
+  return createEmailTransporter();
 }
 
 export async function sendTeamApplicationEmail(to: string, name: string) {
@@ -1800,11 +1804,22 @@ See what's on: ${eventsUrl}
 //     audience from the admin dashboard. Subject/message are free text;
 //     blank-line-separated paragraphs are preserved as separate <p> tags.
 // ─────────────────────────────────────────────────────────────────
-export async function sendBroadcastEmail(to: string, subject: string, message: string, posterUrl?: string) {
-  const transporter = await createTransporter();
+export type EmailTransporter = NonNullable<Awaited<ReturnType<typeof createEmailTransporter>>>;
+
+export async function sendBroadcastEmailDetailed(
+  to: string,
+  subject: string,
+  message: string,
+  posterUrl?: string,
+  existingTransporter?: EmailTransporter | null
+): Promise<{ success: boolean; error?: string }> {
+  const transporter = existingTransporter ?? (await createTransporter());
   if (!transporter) {
     console.warn('[Email] Skipping broadcast email — EMAIL_FROM/EMAIL_PASS not configured.');
-    return false;
+    return {
+      success: false,
+      error: 'Email service is not configured (EMAIL_FROM / EMAIL_PASS missing).',
+    };
   }
 
   const from = process.env.EMAIL_FROM!;
@@ -1872,11 +1887,17 @@ export async function sendBroadcastEmail(to: string, subject: string, message: s
       html,
       text,
     });
-    return true;
-  } catch (err) {
+    return { success: true };
+  } catch (err: unknown) {
     console.error(`[Email] Failed to send broadcast email to ${to}:`, err);
-    return false;
+    const reason = err instanceof Error ? err.message : 'SMTP delivery failed';
+    return { success: false, error: reason };
   }
+}
+
+export async function sendBroadcastEmail(to: string, subject: string, message: string, posterUrl?: string) {
+  const result = await sendBroadcastEmailDetailed(to, subject, message, posterUrl);
+  return result.success;
 }
 
 // ─────────────────────────────────────────────────────────────────
