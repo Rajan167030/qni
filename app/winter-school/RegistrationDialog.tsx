@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, Loader2, XIcon } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Gamepad2,
+  Hash,
+  Instagram,
+  Loader2,
+  MessageCircle,
+  XIcon,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,6 +53,32 @@ interface RegistrationDialogProps {
   onOpenChange: (open: boolean) => void;
   returnFocusTo?: HTMLElement | null;
 }
+
+const WINTER_SCHOOL_SUCCESS_MESSAGE =
+  "Thank you for your application. Your application has been submitted. We will email you the details.";
+
+const COMMUNITY_LINKS = [
+  {
+    label: "Join our Discord",
+    href: "https://discord.gg/Cj2RdxQ3E",
+    Icon: Gamepad2,
+  },
+  {
+    label: "Follow us on Instagram",
+    href: "https://www.instagram.com/qnexusglobal_?gwpx=Z3o1eHJhMWEzOGZh",
+    Icon: Instagram,
+  },
+  {
+    label: "Join our WhatsApp channel",
+    href: "https://chat.whatsapp.com/KsXX9PhuNIJ2hsJF3RGBxg?s=cl&p=i&iam=2",
+    Icon: MessageCircle,
+  },
+  {
+    label: "Join our Slack workspace",
+    href: "https://join.slack.com/t/quantumnexusglobal/shared_invite/zt-4hlw3d55z-YJe8ryIFHE04awSIcZhFGw",
+    Icon: Hash,
+  },
+] as const;
 
 const DEFAULT_VALUES: WinterSchoolRegistrationInput = {
   fullName: "",
@@ -239,10 +274,7 @@ export function RegistrationDialog({
       }
 
       setSubmitState("success");
-      setSubmitMessage(
-        result?.message ||
-          "Your application for QuantumXAI Winter School has been received.",
-      );
+      setSubmitMessage(WINTER_SCHOOL_SUCCESS_MESSAGE);
       reset(DEFAULT_VALUES);
     } catch {
       setSubmitState("error");
@@ -321,10 +353,14 @@ export function RegistrationDialog({
               Applications Open · Online Program
             </p>
             <DialogTitle className="mt-1 font-display text-2xl leading-tight text-foreground sm:text-3xl">
-              Apply for QuantumXAI Winter School
+              {submitState === "success"
+                ? "Application submitted"
+                : "Apply for QuantumXAI Winter School"}
             </DialogTitle>
             <DialogDescription className="mt-1 text-xs text-muted-foreground sm:text-sm">
-              Fields marked with * are required.
+              {submitState === "success"
+                ? "Connect with the QuantumXAI community while you wait."
+                : "Fields marked with * are required."}
             </DialogDescription>
           </div>
           <button
@@ -339,20 +375,50 @@ export function RegistrationDialog({
 
         {/* Body */}
         {submitState === "success" ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center sm:px-10">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-foreground/15 bg-card text-foreground shadow-xs">
-              <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <h3 className="mt-5 font-display text-3xl text-foreground">
-              Application Received
-            </h3>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
-              {submitMessage}
-            </p>
+          <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 py-8 text-center sm:px-10 sm:py-12">
+            <section
+              aria-labelledby="ws-confirmation-title"
+              className="w-full max-w-2xl rounded-2xl border border-foreground/12 bg-card p-6 shadow-xs sm:p-8"
+            >
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-foreground/15 bg-background text-foreground">
+                <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
+              </div>
+              <h3
+                id="ws-confirmation-title"
+                className="mt-5 font-display text-3xl text-foreground"
+              >
+                Application Received
+              </h3>
+              <p
+                role="status"
+                aria-live="polite"
+                className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base"
+              >
+                {submitMessage}
+              </p>
+              <div
+                aria-label="Join our community"
+                className="mt-7 flex flex-wrap justify-center gap-2.5"
+              >
+                {COMMUNITY_LINKS.map(({ label, href, Icon }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-foreground/15 bg-background px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:w-auto"
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
             <Button
               type="button"
               onClick={handleCloseConfirmed}
-              className="mt-8 h-11 rounded-xl bg-foreground px-7 text-sm font-medium text-background hover:opacity-90"
+              className="mt-6 h-11 rounded-xl bg-foreground px-7 text-sm font-medium text-background hover:opacity-90"
             >
               Return to Winter School
             </Button>
