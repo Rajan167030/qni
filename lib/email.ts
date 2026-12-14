@@ -68,6 +68,71 @@ We received your application to join the Quantum Nexus Global team. Our team wil
   }
 }
 
+// ─────────────────────────────────────────────────────────────────
+// Winter School → Confirmation sent to applicant after submitting
+// the QuantumXAI Winter School application form
+// ─────────────────────────────────────────────────────────────────
+export async function sendWinterSchoolApplicationEmail(
+  to: string,
+  name: string,
+  details: { primaryInterest: string; winternshipInterest: string; institution: string },
+) {
+  const transporter = await createTransporter();
+  if (!transporter) {
+    console.warn('[Email] Skipping winter school email — EMAIL_FROM/EMAIL_PASS not configured.');
+    return false;
+  }
+
+  const from = process.env.EMAIL_FROM!;
+  const safeName = escapeHtml(name);
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:6px 0;font-size:13px;color:#64748b;width:45%">${label}</td><td style="padding:6px 0;font-size:13px;color:#0f172a;font-weight:600">${escapeHtml(value)}</td></tr>`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en"><body style="margin:0;padding:32px 16px;background:#f4f6f8;font-family:Arial,sans-serif;color:#1e293b">
+  <table role="presentation" width="100%" style="max-width:580px;margin:auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px">
+    <tr><td style="padding:32px 36px">
+      <img src="https://www.quantumnexusglobal.org/logo-mark.png" alt="Quantum Nexus Global" width="140" style="display:block;margin-bottom:28px" />
+      <p style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#64748b">QuantumXAI Winter School · Application received</p>
+      <h1 style="font-size:24px;color:#0f172a">Thank you, ${safeName}</h1>
+      <p style="font-size:15px;line-height:1.6;color:#475569">We have received your application for the <strong>QuantumXAI Winter School</strong>. Our team will review it and email you about the next steps.</p>
+      <table role="presentation" width="100%" style="margin:20px 0;padding:14px 18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
+        ${row('Institution', details.institution)}
+        ${row('Primary interest', details.primaryInterest)}
+        ${row('Research Winternship interest', details.winternshipInterest)}
+      </table>
+      <p style="font-size:14px;line-height:1.6;color:#475569">There is nothing more you need to do right now. Please keep an eye on this inbox (and your spam folder) for updates.</p>
+      <p style="font-size:14px;color:#64748b;margin-top:28px">— The Quantum Nexus Global Team</p>
+    </td></tr>
+  </table>
+</body></html>`;
+  const text = `Thank you, ${name}!
+
+We have received your application for the QuantumXAI Winter School. Our team will review it and email you about the next steps.
+
+Institution: ${details.institution}
+Primary interest: ${details.primaryInterest}
+Research Winternship interest: ${details.winternshipInterest}
+
+There is nothing more you need to do right now. Please keep an eye on this inbox (and your spam folder) for updates.
+
+— The Quantum Nexus Global Team`;
+
+  try {
+    await transporter.sendMail({
+      from: `"Quantum Nexus Global" <${from}>`,
+      to,
+      subject: 'Your QuantumXAI Winter School application was received',
+      html,
+      text,
+    });
+    return true;
+  } catch (error) {
+    console.error('[Email] Failed to send winter school email:', error);
+    return false;
+  }
+}
+
 function escapeHtml(str?: string | null): string {
   if (!str) return '';
   return String(str)
