@@ -14,6 +14,10 @@ import {
   type WinterSchoolCollectionLike,
   type WinterSchoolDbLike,
 } from "../lib/winter-school-confirmation";
+import {
+  createWinterSchoolRetryPostHandler,
+  type WinterSchoolRetryDbLike,
+} from "../lib/winter-school-email-retry";
 import { submitWinterSchoolRegistration } from "../lib/winter-school-registration";
 
 interface StoredDoc {
@@ -91,6 +95,143 @@ function createInMemoryDb(): {
   };
 }
 
+function compareRetryValues(left: unknown, right: unknown): number | null {
+  if (left instanceof ObjectId && right instanceof ObjectId) {
+    return left.toHexString().localeCompare(right.toHexString());
+  }
+  if (left instanceof Date && right instanceof Date) {
+    return left.getTime() - right.getTime();
+  }
+  if (typeof left === "string" && typeof right === "string") {
+    return left.localeCompare(right);
+  }
+  if (typeof left === "number" && typeof right === "number") {
+    return left - right;
+  }
+  return null;
+}
+
+function matchesRetryFilter(
+  doc: StoredDoc,
+  filter: Record<string, unknown>
+): boolean {
+  return Object.entries(filter).every(([key, expected]) => {
+    if (key === "$and") {
+      return (expected as Record<string, unknown>[]).every((part) =>
+        matchesRetryFilter(doc, part)
+      );
+    }
+    if (key === "$or") {
+      return (expected as Record<string, unknown>[]).some((part) =>
+        matchesRetryFilter(doc, part)
+      );
+    }
+
+    const actual = doc[key];
+    if (expected && typeof expected === "object" && !(expected instanceof Date) && !(expected instanceof ObjectId)) {
+      const operators = expected as Record<string, unknown>;
+      return Object.entries(operators).every(([operator, value]) => {
+        if (operator === "$ne") return actual !== value;
+        if (operator === "$exists") return Object.hasOwn(doc, key) === value;
+        if (operator === "$nin") {
+          return !(value as unknown[]).some((item) =>
+            item instanceof RegExp
+              ? typeof actual === "string" && item.test(actual)
+              : actual === item
+          );
+        }
+        if (operator === "$lt" || operator === "$lte" || operator === "$gt") {
+          const comparison = compareRetryValues(actual, value);
+          if (comparison === null) return false;
+          if (operator === "$lt") return comparison < 0;
+          if (operator === "$lte") return comparison <= 0;
+          return comparison > 0;
+        }
+        return false;
+      });
+    }
+
+    if (key === "createdAt" && expected === null) {
+      return actual === null || actual === undefined;
+    }
+    if (key === "_id" && actual instanceof ObjectId && expected instanceof ObjectId) {
+      return actual.equals(expected);
+    }
+    return actual === expected;
+  });
+}
+
+function createRetryDb(initialDocs: Array<Record<string, unknown>> = []) {
+  const docs = initialDocs.map((doc, index) => ({
+    _id: doc._id instanceof ObjectId ? doc._id : new ObjectId((index + 1).toString(16).padStart(24, "0")),
+    ...doc,
+  })) as StoredDoc[];
+
+  const collection = {
+    find(filter: Record<string, unknown>) {
+      let sortSpec: Record<string, 1 | -1> = {};
+      let limit = Number.POSITIVE_INFINITY;
+      const cursor = {
+        sort(spec: Record<string, 1 | -1>) {
+          sortSpec = spec;
+          return cursor;
+        },
+        limit(count: number) {
+          limit = count;
+          return cursor;
+        },
+        async toArray() {
+          const matching = docs.filter((doc) => matchesRetryFilter(doc, filter));
+          const sortKey = Object.keys(sortSpec)[0];
+          const direction = sortKey ? sortSpec[sortKey] : 1;
+          if (sortKey) {
+            matching.sort(
+              (left, right) =>
+                (compareRetryValues(left[sortKey], right[sortKey]) ?? 0) * direction
+            );
+          }
+          return matching.slice(0, limit).map((doc) => ({ ...doc }));
+        },
+      };
+      return cursor;
+    },
+    async countDocuments(filter: Record<string, unknown>) {
+      return docs.filter((doc) => matchesRetryFilter(doc, filter)).length;
+    },
+    async findOneAndUpdate(
+      filter: Record<string, unknown>,
+      update: Record<string, unknown>
+    ) {
+      const doc = docs.find((candidate) => matchesRetryFilter(candidate, filter));
+      if (!doc) return null;
+      Object.assign(doc, update.$set);
+      return { ...doc };
+    },
+    async updateOne(
+      filter: Record<string, unknown>,
+      update: Record<string, unknown>
+    ) {
+      const doc = docs.find((candidate) => matchesRetryFilter(candidate, filter));
+      if (!doc) return { matchedCount: 0 };
+      Object.assign(doc, update.$set);
+      for (const key of Object.keys((update.$unset ?? {}) as Record<string, unknown>)) {
+        delete doc[key];
+      }
+      return { matchedCount: 1 };
+    },
+  };
+
+  return {
+    db: {
+      collection(name: string) {
+        assert.equal(name, WINTER_SCHOOL_COLLECTION);
+        return collection;
+      },
+    } as WinterSchoolRetryDbLike,
+    docs,
+  };
+}
+
 function makeValidPayload(overrides: Record<string, unknown> = {}) {
   return {
     fullName: "Alice O'Connor",
@@ -132,6 +273,260 @@ function makeRequest(body: Record<string, unknown>, ip = "203.0.113.10") {
 }
 
 describe("Winter School confirmation email", () => {
+  it("counts legacy unsent registrations while excluding canceled and recent records", async () => {
+    const now = new Date("2026-12-15T12:00:00.000Z");
+    const { db } = createRetryDb([
+      {
+        email: "legacy@example.com",
+        fullName: "Legacy Applicant",
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      },
+      {
+        email: "cancelled@example.com",
+        fullName: "Cancelled Applicant",
+        status: "Cancelled",
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      },
+      {
+        email: "recent@example.com",
+        fullName: "Recent Applicant",
+        createdAt: new Date(now.getTime() - 60 * 1000),
+      },
+    ]);
+    const post = createWinterSchoolRetryPostHandler({
+      hasAdminSession: async () => true,
+      getDb: async () => db,
+      now: () => now,
+      delay: async () => {},
+    });
+
+    const response = await post(
+      new Request("http://localhost/api/admin/winter-school-applicants/retry-confirmation", {
+        method: "POST",
+        body: JSON.stringify({ dryRun: true }),
+      })
+    );
+
+    assert.deepEqual(await response.json(), { eligible: 1 });
+  });
+
+  it("rejects retry requests without an admin session", async () => {
+    let dbRequested = false;
+    const post = createWinterSchoolRetryPostHandler({
+      hasAdminSession: async () => false,
+      getDb: async () => {
+        dbRequested = true;
+        return null;
+      },
+    });
+
+    const response = await post(
+      new Request("http://localhost/api/admin/winter-school-applicants/retry-confirmation", {
+        method: "POST",
+        body: JSON.stringify({ dryRun: true }),
+      })
+    );
+
+    assert.equal(response.status, 401);
+    assert.equal(dbRequested, false);
+  });
+
+  it("uses the atomic retry lease to prevent concurrent duplicate sends", async () => {
+    const now = new Date("2026-12-15T12:00:00.000Z");
+    const { db, docs } = createRetryDb([
+      {
+        email: "one@example.com",
+        fullName: "One Applicant",
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      },
+    ]);
+    let sendCount = 0;
+    let releaseSend!: () => void;
+    let markSendStarted!: () => void;
+    const sendGate = new Promise<void>((resolve) => {
+      releaseSend = resolve;
+    });
+    const sendStarted = new Promise<void>((resolve) => {
+      markSendStarted = resolve;
+    });
+    const post = createWinterSchoolRetryPostHandler({
+      hasAdminSession: async () => true,
+      getDb: async () => db,
+      now: () => now,
+      delay: async () => {},
+      sendEmail: async () => {
+        sendCount += 1;
+        markSendStarted();
+        await sendGate;
+        return { success: true };
+      },
+    });
+    const makePost = () =>
+      post(
+        new Request("http://localhost/api/admin/winter-school-applicants/retry-confirmation", {
+          method: "POST",
+          body: JSON.stringify({}),
+        })
+      );
+
+    const firstRequest = makePost();
+    const secondRequest = makePost();
+    await sendStarted;
+    const secondResponse = await secondRequest;
+    releaseSend();
+    const firstResponse = await firstRequest;
+
+    assert.equal(sendCount, 1);
+    assert.equal(secondResponse.status, 200);
+    assert.equal(firstResponse.status, 200);
+    assert.equal(docs[0].confirmationEmailSent, true);
+  });
+
+  it("limits each request to 20 sends", async () => {
+    const now = new Date("2026-12-15T12:00:00.000Z");
+    const { db } = createRetryDb(
+      Array.from({ length: 21 }, (_, index) => ({
+        email: `applicant-${index}@example.com`,
+        fullName: `Applicant ${index}`,
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      }))
+    );
+    let sendCount = 0;
+    const delays: number[] = [];
+    const post = createWinterSchoolRetryPostHandler({
+      hasAdminSession: async () => true,
+      getDb: async () => db,
+      now: () => now,
+      delay: async (ms) => {
+        delays.push(ms);
+      },
+      sendEmail: async () => {
+        sendCount += 1;
+        return { success: true };
+      },
+    });
+
+    const response = await post(
+      new Request("http://localhost/api/admin/winter-school-applicants/retry-confirmation", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+    );
+    const result = await response.json();
+
+    assert.equal(sendCount, 20);
+    assert.equal(result.attempted, 20);
+    assert.equal(result.succeeded, 20);
+    assert.equal(result.remaining, 1);
+    assert.deepEqual(delays, Array(19).fill(400));
+
+    const nextResponse = await post(
+      new Request("http://localhost/api/admin/winter-school-applicants/retry-confirmation", {
+        method: "POST",
+        body: JSON.stringify({ afterId: result.lastProcessedId }),
+      })
+    );
+    const nextResult = await nextResponse.json();
+    assert.equal(nextResult.attempted, 1);
+    assert.equal(nextResult.remaining, 0);
+    assert.equal(sendCount, 21);
+  });
+
+  it("stops a batch when the provider rate-limits delivery", async () => {
+    const now = new Date("2026-12-15T12:00:00.000Z");
+    const { db } = createRetryDb(
+      Array.from({ length: 3 }, (_, index) => ({
+        email: `applicant-${index}@example.com`,
+        fullName: `Applicant ${index}`,
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      }))
+    );
+    let sendCount = 0;
+    const post = createWinterSchoolRetryPostHandler({
+      hasAdminSession: async () => true,
+      getDb: async () => db,
+      now: () => now,
+      delay: async () => {},
+      sendEmail: async () => {
+        sendCount += 1;
+        return {
+          success: false,
+          error: "429 too many requests from smtp.private.example",
+        };
+      },
+    });
+
+    const response = await post(
+      new Request("http://localhost/api/admin/winter-school-applicants/retry-confirmation", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+    );
+    const result = await response.json();
+
+    assert.equal(sendCount, 1);
+    assert.equal(result.attempted, 1);
+    assert.equal(result.failed, 1);
+    assert.equal(result.remaining, 2);
+    assert.equal(result.errors[0].error, "Email provider rate limit reached. Try again later.");
+  });
+
+  it("continues after an individual failure and records successful sends immediately", async () => {
+    const now = new Date("2026-12-15T12:00:00.000Z");
+    const { db, docs } = createRetryDb([
+      {
+        email: "first@example.com",
+        fullName: "First Applicant",
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      },
+      {
+        email: "second@example.com",
+        fullName: "Second Applicant",
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      },
+      {
+        email: "third@example.com",
+        fullName: "Third Applicant",
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      },
+    ]);
+    const post = createWinterSchoolRetryPostHandler({
+      hasAdminSession: async () => true,
+      getDb: async () => db,
+      now: () => now,
+      delay: async () => {},
+      sendEmail: async (to) => {
+        if (to === "first@example.com") {
+          return { success: false, error: "SMTP host private.example refused connection" };
+        }
+        if (to === "second@example.com") {
+          assert.equal(docs[0].lastEmailError, "Email service is temporarily unavailable.");
+        }
+        return { success: true };
+      },
+    });
+
+    const response = await post(
+      new Request("http://localhost/api/admin/winter-school-applicants/retry-confirmation", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+    );
+    const result = await response.json();
+
+    assert.equal(result.attempted, 3);
+    assert.equal(result.succeeded, 2);
+    assert.equal(result.failed, 1);
+    assert.equal(docs[1].confirmationEmailSent, true);
+    assert.equal(docs[2].confirmationEmailSent, true);
+    assert.equal(docs[0].emailRetryLockedUntil, undefined);
+    assert.equal(
+      result.errors[0].error,
+      "Email service is temporarily unavailable."
+    );
+    assert.doesNotMatch(JSON.stringify(result), /private\.example/);
+  });
+
   it("sends confirmation email non-blockingly after DB save and updates tracking fields", async () => {
     const { db, docs } = createInMemoryDb();
     const pendingTasks: Array<Promise<unknown>> = [];

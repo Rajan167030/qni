@@ -119,6 +119,8 @@ export interface IWinterSchoolRegistration {
   confirmationEmailSent?: boolean;
   confirmationEmailSentAt?: Date | string | null;
   confirmationEmailError?: string;
+  emailRetryLockedUntil?: Date | string | null;
+  lastEmailError?: string;
 }
 
 // Mongoose Schema Definitions Object for easy Mongoose model instantiation

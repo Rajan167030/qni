@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -71,6 +71,18 @@ interface SendSummary {
   failures: SendFailure[];
 }
 
+interface ConfirmationRetryFailure {
+  registrationId: string;
+  email: string;
+  error: string;
+}
+
+interface ConfirmationRetrySummary {
+  succeeded: number;
+  failed: number;
+  errors: ConfirmationRetryFailure[];
+}
+
 type EmailFilter = 'all' | 'not_sent' | 'sent';
 
 function formatTimestamp(iso: string | null): string {
@@ -120,6 +132,33 @@ export default function AdminWinterSchoolApplicantsPage() {
   const [sendError, setSendError] = useState('');
   const [sendSummary, setSendSummary] = useState<SendSummary | null>(null);
 
+  const [retryEligibleCount, setRetryEligibleCount] = useState<number | null>(null);
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [retryProgress, setRetryProgress] = useState('');
+  const [retryError, setRetryError] = useState('');
+  const [retrySummary, setRetrySummary] = useState<ConfirmationRetrySummary | null>(null);
+  const retryGuard = useRef(false);
+
+  const refreshRetryEligibleCount = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/winter-school-applicants/retry-confirmation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dryRun: true }),
+      });
+      if (!res.ok) {
+        setRetryEligibleCount(null);
+        return;
+      }
+      const data = await res.json();
+      if (typeof data.eligible === 'number') {
+        setRetryEligibleCount(data.eligible);
+      }
+    } catch {
+      setRetryEligibleCount(null);
+    }
+  }, []);
+
   const loadApplicants = useCallback(async () => {
     setIsLoading(true);
     setLoadError('');
@@ -138,12 +177,13 @@ export default function AdminWinterSchoolApplicantsPage() {
         return;
       }
       setApplicants(Array.isArray(data.data) ? data.data : []);
+      await refreshRetryEligibleCount();
     } catch {
       setLoadError('Unable to reach the server. Please try again.');
     } finally {
       setIsLoading(false);
     }
-  }, [router]);
+  }, [router, refreshRetryEligibleCount]);
 
   useEffect(() => {
     let active = true;
@@ -335,6 +375,133 @@ export default function AdminWinterSchoolApplicantsPage() {
     }
   };
 
+  const handleRetryConfirmationEmails = async () => {
+    if (retryGuard.current) return;
+    retryGuard.current = true;
+    setIsRetrying(true);
+    setRetryProgress('');
+    setRetryError('');
+    setRetrySummary(null);
+
+    let refreshAfterRun = false;
+    let stoppedEarly = false;
+    const totals = { succeeded: 0, failed: 0, errors: [] as ConfirmationRetryFailure[] };
+
+    try {
+      const dryRunResponse = await fetch(
+        '/api/admin/winter-school-applicants/retry-confirmation',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dryRun: true }),
+        }
+      );
+      if (dryRunResponse.status === 401) {
+        router.push('/admin');
+        return;
+      }
+      const dryRunData = await dryRunResponse.json();
+      if (!dryRunResponse.ok || typeof dryRunData.eligible !== 'number') {
+        throw new Error(dryRunData.message || 'Unable to check eligible registrations.');
+      }
+
+      const eligible = dryRunData.eligible;
+      setRetryEligibleCount(eligible);
+      if (eligible === 0) {
+        setRetryProgress('There are no eligible confirmation emails to retry.');
+        return;
+      }
+      if (
+        !window.confirm(
+          `Send confirmation emails to ${eligible} registrations (including ones registered before this feature existed)?`
+        )
+      ) {
+        return;
+      }
+
+      refreshAfterRun = true;
+      let afterId: string | undefined;
+      let remaining = eligible;
+
+      while (remaining > 0) {
+        setRetryProgress(
+          `Processed ${totals.succeeded + totals.failed} of ${eligible}; ${remaining} remaining.`
+        );
+        const response = await fetch(
+          '/api/admin/winter-school-applicants/retry-confirmation',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ afterId }),
+            signal: AbortSignal.timeout(240_000),
+          }
+        );
+        if (response.status === 401) {
+          router.push('/admin');
+          return;
+        }
+        const data = await response.json();
+        if (
+          !response.ok ||
+          typeof data.attempted !== 'number' ||
+          typeof data.succeeded !== 'number' ||
+          typeof data.failed !== 'number' ||
+          typeof data.remaining !== 'number'
+        ) {
+          throw new Error(data.message || 'A confirmation email batch failed.');
+        }
+
+        totals.succeeded += data.succeeded;
+        totals.failed += data.failed;
+        if (Array.isArray(data.errors)) {
+          totals.errors.push(...data.errors);
+          totals.errors = totals.errors.slice(0, 50);
+        }
+        setRetrySummary({ ...totals, errors: [...totals.errors] });
+
+        if (data.attempted === 0 || !data.lastProcessedId) {
+          remaining = data.remaining;
+          stoppedEarly = remaining > 0;
+          setRetryProgress(
+            remaining > 0
+              ? `Stopped because no registrations could be claimed; ${remaining} remain.`
+              : 'Retry finished.'
+          );
+          break;
+        }
+
+        afterId = data.lastProcessedId;
+        remaining = data.remaining;
+        if (
+          Array.isArray(data.errors) &&
+          data.errors.some(
+            (failure: ConfirmationRetryFailure) => /rate limit/i.test(failure.error)
+          )
+        ) {
+          stoppedEarly = true;
+          setRetryProgress('Stopped after the email provider rate limit was reached.');
+          break;
+        }
+      }
+
+      if (!stoppedEarly) {
+        setRetryProgress('Retry finished.');
+      }
+    } catch (error: unknown) {
+      setRetryError(
+        error instanceof Error
+          ? error.message
+          : 'The retry request failed. Refresh to verify delivery status.'
+      );
+    } finally {
+      if (refreshAfterRun) {
+        await loadApplicants();
+      }
+      setIsRetrying(false);
+      retryGuard.current = false;
+    }
+  };
+
   const copyEmail = (applicant: WinterSchoolApplicant) => {
     navigator.clipboard.writeText(applicant.email);
     setCopiedId(applicant._id);
@@ -396,6 +563,22 @@ export default function AdminWinterSchoolApplicantsPage() {
             </Button>
             <Button
               size="sm"
+              variant="outline"
+              onClick={handleRetryConfirmationEmails}
+              disabled={isRetrying || retryEligibleCount === 0}
+              className="rounded-full text-xs gap-1.5 border-amber-500/30 text-amber-700 dark:text-amber-400"
+            >
+              {isRetrying ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Mail className="w-3.5 h-3.5" />
+              )}
+              {isRetrying
+                ? 'Retrying...'
+                : `Retry Failed Emails${retryEligibleCount === null ? '' : ` (${retryEligibleCount})`}`}
+            </Button>
+            <Button
+              size="sm"
               onClick={openComposer}
               disabled={selectedIds.size === 0}
               className="rounded-full text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
@@ -408,6 +591,39 @@ export default function AdminWinterSchoolApplicantsPage() {
       </header>
 
       <main className="max-w-[1400px] mx-auto px-6 lg:px-12 py-8 space-y-6">
+        {(retryProgress || retryError || retrySummary) && (
+          <section
+            className="p-4 rounded-2xl border border-foreground/15 bg-foreground/[0.03] space-y-3"
+            aria-live="polite"
+          >
+            {retryProgress && (
+              <p className="text-sm font-mono text-foreground">{retryProgress}</p>
+            )}
+            {retryError && (
+              <p className="text-sm text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {retryError}
+              </p>
+            )}
+            {retrySummary && (
+              <>
+                <p className="text-sm font-semibold">
+                  {retrySummary.succeeded} succeeded · {retrySummary.failed} failed
+                </p>
+                {retrySummary.errors.length > 0 && (
+                  <ul className="space-y-1 text-xs font-mono text-rose-600 dark:text-rose-400">
+                    {retrySummary.errors.map((failure) => (
+                      <li key={`${failure.registrationId}-${failure.error}`}>
+                        {failure.email || failure.registrationId}: {failure.error}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
         {/* Stats Row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="p-4 rounded-2xl border border-foreground/15 bg-foreground/5 space-y-1">

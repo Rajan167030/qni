@@ -2289,7 +2289,7 @@ export async function sendWinterSchoolConfirmationEmail(
     return { success: true };
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : 'SMTP delivery failed';
-    console.error('[Email] Failed to send Winter School confirmation email:', reason);
+    console.error('[Email] Failed to send Winter School confirmation email.');
     return { success: false, error: reason };
   }
 }
