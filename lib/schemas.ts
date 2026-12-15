@@ -116,6 +116,9 @@ export interface IWinterSchoolRegistration {
   createdAt: Date | string;
   lastEmailedAt?: Date | string | null;
   emailStatus?: 'sent' | 'not_sent';
+  confirmationEmailSent?: boolean;
+  confirmationEmailSentAt?: Date | string | null;
+  confirmationEmailError?: string;
 }
 
 // Mongoose Schema Definitions Object for easy Mongoose model instantiation

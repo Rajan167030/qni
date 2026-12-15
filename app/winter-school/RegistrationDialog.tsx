@@ -47,6 +47,10 @@ import {
   winterSchoolRegistrationSchema,
   type WinterSchoolRegistrationInput,
 } from "./schema";
+import {
+  WINTER_SCHOOL_SOCIAL_LINKS,
+  type QngSocialLinkId,
+} from "@/lib/qng-social-links";
 
 interface RegistrationDialogProps {
   open: boolean;
@@ -57,28 +61,17 @@ interface RegistrationDialogProps {
 const WINTER_SCHOOL_SUCCESS_MESSAGE =
   "Thank you for your application. Your application has been submitted. We will email you the details.";
 
-const COMMUNITY_LINKS = [
-  {
-    label: "Join our Discord",
-    href: "https://discord.gg/Cj2RdxQ3E",
-    Icon: Gamepad2,
-  },
-  {
-    label: "Follow us on Instagram",
-    href: "https://www.instagram.com/qnexusglobal_?gwpx=Z3o1eHJhMWEzOGZh",
-    Icon: Instagram,
-  },
-  {
-    label: "Join our WhatsApp channel",
-    href: "https://chat.whatsapp.com/KsXX9PhuNIJ2hsJF3RGBxg?s=cl&p=i&iam=2",
-    Icon: MessageCircle,
-  },
-  {
-    label: "Join our Slack workspace",
-    href: "https://join.slack.com/t/quantumnexusglobal/shared_invite/zt-4hlw3d55z-YJe8ryIFHE04awSIcZhFGw",
-    Icon: Hash,
-  },
-] as const;
+const SOCIAL_ICON_MAP: Record<QngSocialLinkId, typeof Gamepad2> = {
+  discord: Gamepad2,
+  instagram: Instagram,
+  whatsapp: MessageCircle,
+  slack: Hash,
+};
+
+const COMMUNITY_LINKS = WINTER_SCHOOL_SOCIAL_LINKS.map((link) => ({
+  ...link,
+  Icon: SOCIAL_ICON_MAP[link.id],
+}));
 
 const DEFAULT_VALUES: WinterSchoolRegistrationInput = {
   fullName: "",
