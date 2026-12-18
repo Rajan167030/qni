@@ -1,3 +1,8 @@
+import {
+  WINTER_SCHOOL_SOCIAL_LINKS,
+  type QngSocialLink,
+} from './qng-social-links';
+
 /**
  * QNexus — Email Service (Nodemailer + Gmail SMTP)
  *
@@ -5,7 +10,7 @@
  * authentic human tone, and email client compatibility.
  */
 
-async function createTransporter() {
+export async function createEmailTransporter() {
   const user = process.env.EMAIL_FROM;
   const pass = process.env.EMAIL_PASS;
 
@@ -23,6 +28,10 @@ async function createTransporter() {
     console.warn('[Email] nodemailer not installed or unavailable.');
     return null;
   }
+}
+
+async function createTransporter() {
+  return createEmailTransporter();
 }
 
 export async function sendTeamApplicationEmail(to: string, name: string) {
@@ -66,6 +75,16 @@ We received your application to join the Quantum Nexus Global team. Our team wil
     console.error('[Email] Failed to send team application email:', error);
     return false;
   }
+}
+
+export function escapeHtml(str?: string | null): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -131,16 +150,6 @@ There is nothing more you need to do right now. Please keep an eye on this inbox
     console.error('[Email] Failed to send winter school email:', error);
     return false;
   }
-}
-
-function escapeHtml(str?: string | null): string {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -1865,11 +1874,22 @@ See what's on: ${eventsUrl}
 //     audience from the admin dashboard. Subject/message are free text;
 //     blank-line-separated paragraphs are preserved as separate <p> tags.
 // ─────────────────────────────────────────────────────────────────
-export async function sendBroadcastEmail(to: string, subject: string, message: string, posterUrl?: string) {
-  const transporter = await createTransporter();
+export type EmailTransporter = NonNullable<Awaited<ReturnType<typeof createEmailTransporter>>>;
+
+export async function sendBroadcastEmailDetailed(
+  to: string,
+  subject: string,
+  message: string,
+  posterUrl?: string,
+  existingTransporter?: EmailTransporter | null
+): Promise<{ success: boolean; error?: string }> {
+  const transporter = existingTransporter ?? (await createTransporter());
   if (!transporter) {
     console.warn('[Email] Skipping broadcast email — EMAIL_FROM/EMAIL_PASS not configured.');
-    return false;
+    return {
+      success: false,
+      error: 'Email service is not configured (EMAIL_FROM / EMAIL_PASS missing).',
+    };
   }
 
   const from = process.env.EMAIL_FROM!;
@@ -1937,11 +1957,17 @@ export async function sendBroadcastEmail(to: string, subject: string, message: s
       html,
       text,
     });
-    return true;
-  } catch (err) {
+    return { success: true };
+  } catch (err: unknown) {
     console.error(`[Email] Failed to send broadcast email to ${to}:`, err);
-    return false;
+    const reason = err instanceof Error ? err.message : 'SMTP delivery failed';
+    return { success: false, error: reason };
   }
+}
+
+export async function sendBroadcastEmail(to: string, subject: string, message: string, posterUrl?: string) {
+  const result = await sendBroadcastEmailDetailed(to, subject, message, posterUrl);
+  return result.success;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -2135,5 +2161,200 @@ It expires in 10 minutes. If you didn't request it, you can ignore this email.
   } catch (err) {
     console.error('[Email] Failed to send member OTP email:', err);
     return false;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// 14. Winter School Application Confirmation
+//     Sent automatically after a QuantumXAI Winter School registration
+//     is saved. Loops over shared social links; no hardcoded URLs.
+// ─────────────────────────────────────────────────────────────────
+export interface WinterSchoolConfirmationEmailContent {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export function buildWinterSchoolConfirmationEmail(options: {
+  name: string;
+  socialLinks?: readonly QngSocialLink[];
+}): WinterSchoolConfirmationEmailContent {
+  const recipientName = options.name?.trim() || 'Applicant';
+  const safeName = escapeHtml(recipientName);
+  const socialLinks = (options.socialLinks ?? WINTER_SCHOOL_SOCIAL_LINKS).filter((link) =>
+    /^https?:\/\//i.test(link.href.trim())
+  );
+
+  const socialRowsHtml = socialLinks
+    .map((link) => {
+      const safeLabel = escapeHtml(link.label);
+      const safeHref = escapeHtml(link.href.trim());
+      return `<tr>
+        <td style="padding: 0 0 8px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff;">
+            <tr>
+              <td style="padding: 10px 14px; font-size: 14px; line-height: 1.4;">
+                <a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="color: #141415; font-weight: 600; text-decoration: none; display: block;">
+                  ${safeLabel} &rarr;
+                </a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>`;
+    })
+    .join('');
+
+  const socialTextBlock = socialLinks
+    .map((link) => `- ${link.label}: ${link.href.trim()}`)
+    .join('\n');
+
+  const subject = 'Your QNG Winter School application was received';
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #FAF7F0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #141415;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #FAF7F0; padding: 32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 580px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+          <tr>
+            <td style="padding: 28px 32px 20px; border-bottom: 1px solid #f1f5f9;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="vertical-align: middle;">
+                    <img src="https://www.quantumnexusglobal.org/logo-mark.png" alt="Quantum Nexus Global" width="140" style="display: block; max-width: 140px; height: auto;" />
+                  </td>
+                  <td align="right" style="vertical-align: middle;">
+                    <span style="display: inline-block; background-color: #141415; color: #ffffff; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; padding: 5px 12px; border-radius: 9999px;">
+                      Online Program
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 32px 32px 24px;">
+              <p style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #64748b; margin: 0 0 10px;">
+                QuantumXAI Winter School
+              </p>
+              <h1 style="font-size: 22px; font-weight: 700; color: #141415; margin: 0 0 18px; line-height: 1.3;">
+                Application Received
+              </h1>
+              <p style="font-size: 15px; line-height: 1.6; color: #1e293b; margin: 0 0 16px;">
+                Hi ${safeName},
+              </p>
+              <p style="font-size: 15px; line-height: 1.6; color: #475569; margin: 0 0 16px;">
+                Thank you for applying to the <strong>QuantumXAI Winter School</strong> organized by <strong>Quantum Nexus Global (QNG)</strong>. We have received your application.
+              </p>
+              <p style="font-size: 15px; line-height: 1.6; color: #475569; margin: 0 0 24px;">
+                The Winter School takes place <strong>online</strong>. Further updates and next steps will be shared with you by email.
+              </p>
+              ${
+                socialLinks.length > 0
+                  ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 8px;">
+                <tr>
+                  <td style="padding: 20px 20px 12px;">
+                    <p style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; margin: 0 0 12px;">
+                      Follow us
+                    </p>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                      ${socialRowsHtml}
+                    </table>
+                  </td>
+                </tr>
+              </table>`
+                  : ''
+              }
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color: #f8fafc; padding: 20px 32px; border-top: 1px solid #e2e8f0; text-align: center;">
+              <p style="font-size: 12px; color: #64748b; margin: 0 0 4px; line-height: 1.5;">
+                Quantum Nexus Global (QNG) &middot; QuantumXAI Winter School
+              </p>
+              <p style="font-size: 12px; color: #94a3b8; margin: 0;">
+                &copy; 2026 Quantum Nexus Global
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `Hi ${recipientName},
+
+Thank you for applying to the QuantumXAI Winter School organized by Quantum Nexus Global (QNG). We have received your application.
+
+The Winter School is an online program. Further updates and next steps will be shared with you by email.
+${
+  socialTextBlock
+    ? `
+Follow us:
+${socialTextBlock}
+`
+    : ''
+}
+— The Quantum Nexus Global Team`;
+
+  return { subject, html, text };
+}
+
+export async function sendWinterSchoolConfirmationEmail(
+  to: string,
+  name: string,
+  options?: {
+    transporter?: EmailTransporter | null;
+    socialLinks?: readonly QngSocialLink[];
+  }
+): Promise<{ success: boolean; error?: string }> {
+  const normalizedTo = typeof to === 'string' ? to.trim().toLowerCase() : '';
+  if (!normalizedTo) {
+    return { success: false, error: 'Recipient email address is required.' };
+  }
+
+  const transporter =
+    options && 'transporter' in options
+      ? options.transporter ?? null
+      : await createTransporter();
+
+  if (!transporter) {
+    console.warn(
+      '[Email] Skipping Winter School confirmation email — EMAIL_FROM/EMAIL_PASS not configured.'
+    );
+    return {
+      success: false,
+      error: 'Email service is not configured (EMAIL_FROM / EMAIL_PASS missing).',
+    };
+  }
+
+  const from = process.env.EMAIL_FROM || 'no-reply@quantumnexusglobal.org';
+  const { subject, html, text } = buildWinterSchoolConfirmationEmail({
+    name,
+    socialLinks: options?.socialLinks,
+  });
+
+  try {
+    await transporter.sendMail({
+      from: `"Quantum Nexus Global" <${from}>`,
+      to: normalizedTo,
+      subject,
+      html,
+      text,
+    });
+    return { success: true };
+  } catch (err: unknown) {
+    const reason = err instanceof Error ? err.message : 'SMTP delivery failed';
+    console.error('[Email] Failed to send Winter School confirmation email.');
+    return { success: false, error: reason };
   }
 }

@@ -41,6 +41,7 @@ import {
   Filter,
   Clock,
   ShieldAlert,
+  ArrowRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -98,6 +99,12 @@ export default function AdminDashboardPage() {
   const [researchApps, setResearchApps] = useState<ResearchGrantApplication[]>([]);
   const [blogs, setBlogs] = useState<BlogPost[]>([]);
   const [newsletterSubs, setNewsletterSubs] = useState<NewsletterSubscriber[]>([]);
+  const [winterSchoolStats, setWinterSchoolStats] = useState<{
+    total: number;
+    sent: number;
+    loaded: boolean;
+    error?: string;
+  }>({ total: 0, sent: 0, loaded: false });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegistrationEvent, setSelectedRegistrationEvent] = useState('all');
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
@@ -426,13 +433,14 @@ export default function AdminDashboardPage() {
 
     // 2. Fetch and merge from MongoDB APIs
     try {
-      const [resContacts, resJoins, resRegs, resResearch, resBlogs, resNewsletter] = await Promise.allSettled([
+      const [resContacts, resJoins, resRegs, resResearch, resBlogs, resNewsletter, resWinterSchool] = await Promise.allSettled([
         fetch('/api/contact').then((r) => r.json()),
         fetch('/api/join').then((r) => r.json()),
         fetch('/api/register').then((r) => r.json()),
         fetch('/api/research').then((r) => r.json()),
         fetch('/api/blogs').then((r) => r.json()),
         fetch('/api/newsletter').then((r) => r.json()),
+        fetch('/api/admin/winter-school-applicants').then((r) => r.json()),
       ]);
 
       // Merge Contacts
@@ -568,6 +576,30 @@ export default function AdminDashboardPage() {
           }
         });
         setNewsletterSubs(mergedSubs);
+      }
+
+      // Sync Winter School Applicants count
+      if (resWinterSchool.status === 'fulfilled' && resWinterSchool.value?.success && Array.isArray(resWinterSchool.value?.data)) {
+        const wsList = resWinterSchool.value.data;
+        setWinterSchoolStats({
+          total: wsList.length,
+          sent: wsList.filter((item: any) => item.emailStatus === 'sent').length,
+          loaded: true,
+        });
+      } else if (resWinterSchool.status === 'fulfilled') {
+        setWinterSchoolStats({
+          total: 0,
+          sent: 0,
+          loaded: true,
+          error: resWinterSchool.value?.message || 'Unable to load count',
+        });
+      } else {
+        setWinterSchoolStats({
+          total: 0,
+          sent: 0,
+          loaded: true,
+          error: 'Unable to reach applicants endpoint',
+        });
       }
     } catch (err) {
       console.warn('API sync warning:', err);
@@ -1193,6 +1225,19 @@ export default function AdminDashboardPage() {
             </Link>
 
             <Link
+              href="/admin/winter-school-applicants"
+              className="w-full flex items-center justify-between p-3.5 rounded-xl text-sm font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-500/15 dark:bg-indigo-500/10 hover:bg-indigo-500/25 dark:hover:bg-indigo-500/20 border border-indigo-500/30 dark:border-indigo-500/20 transition-all mt-1"
+            >
+              <div className="flex items-center gap-3">
+                <GraduationCap className="w-4 h-4" />
+                <span>Winter school applicants</span>
+              </div>
+              <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold">
+                {!winterSchoolStats.loaded ? '…' : winterSchoolStats.error ? '!' : winterSchoolStats.total}
+              </span>
+            </Link>
+
+            <Link
               href="/admin/winter-school"
               className="w-full flex items-center justify-between p-3.5 rounded-xl text-sm font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-500/15 dark:bg-indigo-500/10 hover:bg-indigo-500/25 dark:hover:bg-indigo-500/20 border border-indigo-500/30 dark:border-indigo-500/20 transition-all mt-1"
             >
@@ -1287,6 +1332,46 @@ export default function AdminDashboardPage() {
                   <p className="text-[10px] text-purple-400 font-mono">
                     {blogs.filter((b) => b.status === 'Published').length} Published
                   </p>
+                </div>
+              </div>
+
+              {/* Winter School Applicants Action Card */}
+              <div className="p-5 sm:p-6 rounded-3xl border border-indigo-500/30 bg-indigo-500/[0.06] backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start sm:items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h3 className="font-display text-lg font-bold text-foreground">
+                        Winter school applicants
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-xs font-mono font-bold">
+                        {!winterSchoolStats.loaded
+                          ? 'Loading count...'
+                          : winterSchoolStats.error
+                            ? 'DB unavailable'
+                            : `${winterSchoolStats.total} Applicants`}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground font-mono mt-1">
+                      {!winterSchoolStats.loaded
+                        ? 'Manage QuantumXAI Winter School applications and dispatch targeted applicant emails.'
+                        : winterSchoolStats.error
+                          ? winterSchoolStats.error
+                          : `${winterSchoolStats.sent} emailed · ${Math.max(0, winterSchoolStats.total - winterSchoolStats.sent)} not yet emailed · Review registrations & send bulk updates`}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/admin/winter-school-applicants"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-colors"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Winter school applicants</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
               </div>
 

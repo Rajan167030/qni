@@ -115,6 +115,13 @@ export interface IWinterSchoolRegistration {
   additionalComments?: string;
   status?: WinterSchoolApplicationStatus;
   createdAt: Date | string;
+  lastEmailedAt?: Date | string | null;
+  emailStatus?: 'sent' | 'not_sent';
+  confirmationEmailSent?: boolean;
+  confirmationEmailSentAt?: Date | string | null;
+  confirmationEmailError?: string;
+  emailRetryLockedUntil?: Date | string | null;
+  lastEmailError?: string;
   updatedAt?: Date | string;
 }
 
