@@ -11,6 +11,7 @@ import {
   type ConfirmationEmailSender,
   type WinterSchoolDbLike,
 } from "./winter-school-confirmation";
+import { getWinterSchoolRegistrationIsOpen } from "./winter-school-registration-settings";
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 10;
@@ -116,6 +117,7 @@ export interface WinterSchoolRegistrationResult {
 
 export interface WinterSchoolHandlerDeps {
   getDb: () => Promise<WinterSchoolDbLike | null>;
+  getRegistrationIsOpen?: (db: WinterSchoolDbLike) => Promise<boolean>;
   scheduleEmail?: (task: () => Promise<unknown>) => void;
   sendEmail?: ConfirmationEmailSender;
   rateLimitStore?: Map<string, RateLimitBucket>;
@@ -137,6 +139,55 @@ export async function submitWinterSchoolRegistration(
         body: {
           success: false,
           error: "Too many submission attempts. Please try again shortly.",
+        },
+      };
+    }
+
+    let db: WinterSchoolDbLike | null;
+    try {
+      db = await deps.getDb();
+    } catch (error) {
+      console.error("[WinterSchool API] Could not load registration status:", error);
+      return {
+        status: 503,
+        body: {
+          success: false,
+          error: "Registration status is temporarily unavailable. Please try again later.",
+        },
+      };
+    }
+
+    if (!db) {
+      console.error("[WinterSchool API] MongoDB database unavailable.");
+      return {
+        status: 503,
+        body: {
+          success: false,
+          error: "Registration status is temporarily unavailable. Please try again later.",
+        },
+      };
+    }
+
+    let isOpen: boolean;
+    try {
+      isOpen = await (deps.getRegistrationIsOpen ?? getWinterSchoolRegistrationIsOpen)(db);
+    } catch (error) {
+      console.error("[WinterSchool API] Could not verify registration status:", error);
+      return {
+        status: 503,
+        body: {
+          success: false,
+          error: "Registration status is temporarily unavailable. Please try again later.",
+        },
+      };
+    }
+
+    if (!isOpen) {
+      return {
+        status: 403,
+        body: {
+          success: false,
+          error: "Applications for the QuantumXAI Winter School are closed.",
         },
       };
     }
@@ -179,7 +230,7 @@ export async function submitWinterSchoolRegistration(
 
     const data = parsed.data;
 
-    // Silent reject for filled honeypot without hitting MongoDB or sending email
+    // Silent reject for filled honeypot without saving an application or sending email.
     if (data.website && data.website.trim().length > 0) {
       return {
         status: 201,
@@ -187,19 +238,6 @@ export async function submitWinterSchoolRegistration(
           success: true,
           message:
             "Your application for QuantumXAI Winter School has been received.",
-        },
-      };
-    }
-
-    const db = await deps.getDb();
-    if (!db) {
-      console.error("[WinterSchool API] MongoDB database unavailable.");
-      return {
-        status: 503,
-        body: {
-          success: false,
-          error:
-            "Registration service is temporarily unavailable. Please try again later.",
         },
       };
     }

@@ -17,6 +17,7 @@ import {
   SectionFrame,
 } from "./SectionFrame";
 import { credentialCards, faqs, passportTeammates } from "./data";
+import type { WinterSchoolRegistrationAvailability } from "./registration-state";
 
 type TeammateKey = keyof typeof passportTeammates;
 
@@ -24,11 +25,21 @@ const teammateKeys: TeammateKey[] = ["a", "b"];
 
 interface ProofFaqSectionProps {
   onApplyClick: (triggerEl: HTMLElement | null) => void;
+  registrationStatus: WinterSchoolRegistrationAvailability;
 }
 
-export function ProofFaqSection({ onApplyClick }: ProofFaqSectionProps) {
+export function ProofFaqSection({
+  onApplyClick,
+  registrationStatus,
+}: ProofFaqSectionProps) {
   const [activeTeammate, setActiveTeammate] = useState<TeammateKey>("a");
   const record = passportTeammates[activeTeammate];
+  const statusLabel = {
+    checking: "Status · Checking",
+    open: "Status · Applications Open",
+    closed: "Status · Applications Closed",
+    unavailable: "Status · Unavailable",
+  }[registrationStatus];
 
   return (
     <>
@@ -200,23 +211,50 @@ export function ProofFaqSection({ onApplyClick }: ProofFaqSectionProps) {
         <ScrollReveal className="mx-auto max-w-[1200px]">
           <div className="rounded-3xl border border-foreground/15 bg-card p-8 text-center shadow-xs sm:p-12">
             <DraftBadge className="px-3.5 py-1 text-foreground">
-              Status · Applications Open
+              {statusLabel}
             </DraftBadge>
-            <h2 className="mt-5 font-display text-3xl leading-tight text-foreground sm:text-4xl">
-              Applications are open.
+            <h2
+              aria-live="polite"
+              className="mt-5 font-display text-3xl leading-tight text-foreground sm:text-4xl"
+            >
+              {registrationStatus === "open"
+                ? "Applications are open."
+                : registrationStatus === "closed"
+                  ? "Applications are closed."
+                  : registrationStatus === "checking"
+                    ? "Checking application status..."
+                    : "Applications are temporarily unavailable."}
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Two-week online program exploring Q4AI &amp; AI4Q. All participants who complete the program receive a certificate.
+              {registrationStatus === "closed"
+                ? "We are not accepting applications at this time. Please check back for future Winter School updates."
+                : registrationStatus === "unavailable"
+                  ? "We cannot confirm application availability right now, so submissions are temporarily disabled."
+                  : "Two-week online program exploring Q4AI & AI4Q. All participants who complete the program receive a certificate."}
             </p>
             <div className="mt-7 flex justify-center">
-              <button
-                type="button"
-                onClick={(e) => onApplyClick(e.currentTarget)}
-                className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-7 text-sm font-medium text-background shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <span>Apply for Winter School</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+              {registrationStatus === "open" ? (
+                <button
+                  type="button"
+                  onClick={(e) => onApplyClick(e.currentTarget)}
+                  className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-7 text-sm font-medium text-background shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <span>Apply for Winter School</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-foreground/15 bg-background/80 px-6 text-sm font-medium text-muted-foreground"
+                >
+                  {registrationStatus === "closed"
+                    ? "Applications are closed"
+                    : registrationStatus === "checking"
+                      ? "Checking status..."
+                      : "Submissions are disabled"}
+                </p>
+              )}
             </div>
           </div>
         </ScrollReveal>

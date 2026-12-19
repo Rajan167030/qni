@@ -16,6 +16,7 @@ export interface WinterSchoolCollectionLike {
   updateOne(
     filter: Record<string, unknown>,
     update: Record<string, unknown>,
+    options?: { upsert?: boolean },
   ): Promise<{ matchedCount?: number; modifiedCount?: number }>;
   createIndex(
     indexSpec: Record<string, 1 | -1>,

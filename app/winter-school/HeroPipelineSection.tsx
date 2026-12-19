@@ -4,6 +4,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { InteractiveGrid } from "./InteractiveGrid";
 import { ScrollReveal, SectionFrame } from "./SectionFrame";
 import { pipelineSteps } from "./data";
+import type { WinterSchoolRegistrationAvailability } from "./registration-state";
 
 const PROGRAM_HIGHLIGHTS = [
   "Expert-led lectures",
@@ -16,12 +17,22 @@ const PROGRAM_HIGHLIGHTS = [
 
 interface HeroPipelineSectionProps {
   onApplyClick: (triggerEl: HTMLElement | null) => void;
+  registrationStatus: WinterSchoolRegistrationAvailability;
 }
 
 /**
  * Hero stage over the interactive 3D grid + 2-stage pipeline overview.
  */
-export function HeroPipelineSection({ onApplyClick }: HeroPipelineSectionProps) {
+export function HeroPipelineSection({
+  onApplyClick,
+  registrationStatus,
+}: HeroPipelineSectionProps) {
+  const statusLabel = {
+    checking: "Checking application status",
+    open: "Applications Open",
+    closed: "Applications Closed",
+    unavailable: "Registration status unavailable",
+  }[registrationStatus];
   return (
     <>
       <section
@@ -53,7 +64,7 @@ export function HeroPipelineSection({ onApplyClick }: HeroPipelineSectionProps) 
                   />
                 </span>
                 <span className="relative z-10 inline-flex items-center justify-center rounded-[14.5px] bg-white px-4 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-foreground">
-                  Applications Open
+                  {statusLabel}
                 </span>
               </div>
             </div>
@@ -84,14 +95,28 @@ export function HeroPipelineSection({ onApplyClick }: HeroPipelineSectionProps) 
             </p>
 
             <div className="mt-5 flex w-full items-center justify-center sm:w-auto">
-              <button
-                type="button"
-                onClick={(e) => onApplyClick(e.currentTarget)}
-                className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-7 text-sm font-medium text-background shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-12 sm:w-auto"
-              >
-                <span>Apply for Winter School</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+              {registrationStatus === "open" ? (
+                <button
+                  type="button"
+                  onClick={(e) => onApplyClick(e.currentTarget)}
+                  className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-7 text-sm font-medium text-background shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-12 sm:w-auto"
+                >
+                  <span>Apply for Winter School</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-foreground/15 bg-background/80 px-6 text-sm font-medium text-muted-foreground sm:w-auto"
+                >
+                  {registrationStatus === "closed"
+                    ? "Applications are closed"
+                    : registrationStatus === "checking"
+                      ? "Checking application status..."
+                      : "Applications are temporarily unavailable"}
+                </p>
+              )}
             </div>
 
             <div className="mt-6 w-full max-w-3xl rounded-2xl border border-foreground/12 bg-background/85 p-4 text-left sm:p-5">

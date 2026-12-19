@@ -1,11 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Save, Mail, Phone, Linkedin, Twitter, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSettings, saveSettings, SiteSettings } from "@/lib/settings-store";
+
+interface WinterSchoolRegistrationStatusResponse {
+  success?: unknown;
+  data?: { isOpen?: unknown };
+  error?: unknown;
+}
 
 export default function AdminSettingsPage() {
   const router = useRouter();
@@ -13,6 +19,16 @@ export default function AdminSettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [winterSchoolIsOpen, setWinterSchoolIsOpen] = useState<boolean | null>(
+    null,
+  );
+  const [isWinterSchoolStatusLoading, setIsWinterSchoolStatusLoading] =
+    useState(false);
+  const [isWinterSchoolStatusSaving, setIsWinterSchoolStatusSaving] =
+    useState(false);
+  const [winterSchoolStatusError, setWinterSchoolStatusError] = useState("");
+  const [winterSchoolStatusMessage, setWinterSchoolStatusMessage] =
+    useState("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -23,11 +39,60 @@ export default function AdminSettingsPage() {
     }
   }, [router]);
 
+  const loadWinterSchoolRegistrationStatus = useCallback(async () => {
+    setIsWinterSchoolStatusLoading(true);
+    setWinterSchoolStatusError("");
+    try {
+      const response = await fetch("/api/winter-school/registration-status", {
+        cache: "no-store",
+      });
+      const result =
+        (await response.json()) as WinterSchoolRegistrationStatusResponse;
+
+      if (
+        !response.ok ||
+        result.success !== true ||
+        typeof result.data?.isOpen !== "boolean"
+      ) {
+        throw new Error(
+          typeof result.error === "string"
+            ? result.error
+            : "Could not load Winter School registration status.",
+        );
+      }
+
+      setWinterSchoolIsOpen(result.data.isOpen);
+    } catch (error) {
+      console.error(
+        "[Admin Settings] Could not load Winter School registration status:",
+        error,
+      );
+      setWinterSchoolStatusError(
+        error instanceof Error
+          ? error.message
+          : "Could not load Winter School registration status.",
+      );
+    } finally {
+      setIsWinterSchoolStatusLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    getSettings().then((s) => {
-      setFormData(s);
-      setIsLoading(false);
-    });
+    void loadWinterSchoolRegistrationStatus();
+  }, [loadWinterSchoolRegistrationStatus]);
+
+  useEffect(() => {
+    let active = true;
+    getSettings()
+      .then((settings) => {
+        if (active) setFormData(settings);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -45,6 +110,56 @@ export default function AdminSettingsPage() {
     setIsSaving(false);
   };
 
+  const handleWinterSchoolStatusChange = async () => {
+    if (winterSchoolIsOpen === null || isWinterSchoolStatusSaving) return;
+
+    const nextIsOpen = !winterSchoolIsOpen;
+    setIsWinterSchoolStatusSaving(true);
+    setWinterSchoolStatusError("");
+    setWinterSchoolStatusMessage("");
+
+    try {
+      const response = await fetch("/api/winter-school/registration-status", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isOpen: nextIsOpen }),
+      });
+      const result =
+        (await response.json()) as WinterSchoolRegistrationStatusResponse;
+
+      if (
+        !response.ok ||
+        result.success !== true ||
+        result.data?.isOpen !== nextIsOpen
+      ) {
+        throw new Error(
+          typeof result.error === "string"
+            ? result.error
+            : "Could not update Winter School registration status.",
+        );
+      }
+
+      setWinterSchoolIsOpen(nextIsOpen);
+      setWinterSchoolStatusMessage(
+        nextIsOpen
+          ? "Winter School applications are now open."
+          : "Winter School applications are now closed.",
+      );
+    } catch (error) {
+      console.error(
+        "[Admin Settings] Could not update Winter School registration status:",
+        error,
+      );
+      setWinterSchoolStatusError(
+        error instanceof Error
+          ? error.message
+          : "Could not update Winter School registration status.",
+      );
+    } finally {
+      setIsWinterSchoolStatusSaving(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-foreground/10 px-6 lg:px-12 py-4">
@@ -58,13 +173,13 @@ export default function AdminSettingsPage() {
             </Link>
             <div>
               <h1 className="font-display text-2xl font-bold flex items-center gap-2">
-                Site Contact Settings
+                Site Settings
                 <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                   Admin
                 </span>
               </h1>
               <p className="text-xs text-muted-foreground font-mono">
-                Update the email, phone & social links shown across the public site
+                Manage public contact details and Winter School registration availability
               </p>
             </div>
           </div>
@@ -78,6 +193,101 @@ export default function AdminSettingsPage() {
             <span>{successMessage}</span>
           </div>
         )}
+
+        <section
+          aria-labelledby="winter-school-registration-settings-title"
+          className="rounded-3xl border border-foreground/15 bg-foreground/[0.03] p-6 shadow-xl lg:p-8"
+        >
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2
+                  id="winter-school-registration-settings-title"
+                  className="font-display text-xl font-semibold"
+                >
+                  Winter School Registration
+                </h2>
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={`rounded-full border px-3 py-1 text-[11px] font-mono uppercase tracking-wide ${
+                    winterSchoolIsOpen === null
+                      ? "border-foreground/15 bg-foreground/5 text-muted-foreground"
+                      : winterSchoolIsOpen
+                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+                        : "border-amber-500/20 bg-amber-500/10 text-amber-400"
+                  }`}
+                >
+                  {isWinterSchoolStatusLoading && winterSchoolIsOpen === null
+                    ? "Loading status"
+                    : winterSchoolIsOpen === null
+                      ? "Status unavailable"
+                      : winterSchoolIsOpen
+                        ? "Applications open"
+                        : "Applications closed"}
+                </span>
+              </div>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                Control whether new applicants can submit the QuantumXAI Winter
+                School application. Changes take effect immediately.
+              </p>
+            </div>
+
+            {winterSchoolIsOpen === null ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void loadWinterSchoolRegistrationStatus()}
+                disabled={isWinterSchoolStatusLoading}
+                className="h-11 shrink-0 rounded-xl px-5"
+              >
+                {isWinterSchoolStatusLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Checking...
+                  </>
+                ) : (
+                  "Retry status"
+                )}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant={winterSchoolIsOpen ? "destructive" : "default"}
+                onClick={() => void handleWinterSchoolStatusChange()}
+                disabled={isWinterSchoolStatusSaving}
+                className="h-11 shrink-0 rounded-xl px-5"
+              >
+                {isWinterSchoolStatusSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Updating...
+                  </>
+                ) : winterSchoolIsOpen ? (
+                  "Close applications"
+                ) : (
+                  "Reopen applications"
+                )}
+              </Button>
+            )}
+          </div>
+
+          {winterSchoolStatusError && (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {winterSchoolStatusError}
+            </p>
+          )}
+          {winterSchoolStatusMessage && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-4 flex items-center gap-2 text-sm text-emerald-400"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {winterSchoolStatusMessage}
+            </p>
+          )}
+        </section>
 
         {isLoading || !formData ? (
           <div className="flex items-center justify-center py-24 text-muted-foreground">
