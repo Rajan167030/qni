@@ -15,6 +15,12 @@ import {
   type WinterSchoolDbLike,
 } from "../lib/winter-school-confirmation";
 import {
+  WINTER_SCHOOL_REGISTRATION_SETTINGS_KEY,
+} from "../lib/winter-school-registration-settings";
+import {
+  createWinterSchoolRegistrationStatusHandlers,
+} from "../lib/winter-school-registration-status";
+import {
   createWinterSchoolRetryPostHandler,
   type WinterSchoolRetryDbLike,
 } from "../lib/winter-school-email-retry";
@@ -25,11 +31,21 @@ interface StoredDoc {
   [key: string]: unknown;
 }
 
-function createInMemoryDb(): {
+function createInMemoryDb(initialIsOpen: boolean | null = true): {
   db: WinterSchoolDbLike;
   docs: StoredDoc[];
 } {
   const docs: StoredDoc[] = [];
+  const settingsDocs: StoredDoc[] =
+    initialIsOpen === null
+      ? []
+      : [
+          {
+            _id: new ObjectId(),
+            _key: WINTER_SCHOOL_REGISTRATION_SETTINGS_KEY,
+            isOpen: initialIsOpen,
+          },
+        ];
 
   const matchesFilter = (doc: StoredDoc, filter: Record<string, unknown>) => {
     return Object.entries(filter).every(([key, value]) => {
@@ -84,12 +100,40 @@ function createInMemoryDb(): {
     },
   };
 
+  const settingsCollection: WinterSchoolCollectionLike = {
+    async findOne(filter) {
+      const found = settingsDocs.find((d) => matchesFilter(d, filter));
+      return found ? ({ ...found } as never) : null;
+    },
+    async insertOne(doc) {
+      const insertedId = new ObjectId();
+      settingsDocs.push({ _id: insertedId, ...doc });
+      return { insertedId };
+    },
+    async updateOne(filter, update, options) {
+      let doc = settingsDocs.find((d) => matchesFilter(d, filter));
+      if (!doc && options?.upsert) {
+        doc = { _id: new ObjectId(), ...filter };
+        settingsDocs.push(doc);
+      }
+      if (!doc) {
+        return { matchedCount: 0, modifiedCount: 0 };
+      }
+      Object.assign(doc, (update.$set ?? {}) as Record<string, unknown>);
+      return { matchedCount: 1, modifiedCount: 1 };
+    },
+    async createIndex() {
+      return "ok";
+    },
+  };
+
   return {
     docs,
     db: {
       collection(name) {
-        assert.equal(name, WINTER_SCHOOL_COLLECTION);
-        return collection;
+        if (name === WINTER_SCHOOL_COLLECTION) return collection;
+        if (name === "settings") return settingsCollection;
+        throw new Error(`Unexpected collection: ${name}`);
       },
     },
   };
@@ -271,6 +315,106 @@ function makeRequest(body: Record<string, unknown>, ip = "203.0.113.10") {
     body: JSON.stringify(body),
   });
 }
+
+describe("Winter School registration status", () => {
+  it("defaults to closed and requires an admin session to change the setting", async () => {
+    const { db } = createInMemoryDb(null);
+    let isAdmin = false;
+    const handlers = createWinterSchoolRegistrationStatusHandlers({
+      hasAdminSession: async () => isAdmin,
+      getDb: async () => db,
+    });
+
+    const initialStatus = await handlers.GET();
+    assert.deepEqual(await initialStatus.json(), {
+      success: true,
+      data: { isOpen: false },
+    });
+
+    const unauthorizedUpdate = await handlers.PUT(
+      new Request("http://localhost/api/winter-school/registration-status", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isOpen: true }),
+      }),
+    );
+    assert.equal(unauthorizedUpdate.status, 401);
+    const statusAfterUnauthorizedUpdate = await handlers.GET();
+    assert.deepEqual(await statusAfterUnauthorizedUpdate.json(), {
+      success: true,
+      data: { isOpen: false },
+    });
+
+    isAdmin = true;
+    const authorizedUpdate = await handlers.PUT(
+      new Request("http://localhost/api/winter-school/registration-status", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isOpen: true }),
+      }),
+    );
+    assert.equal(authorizedUpdate.status, 200);
+    assert.deepEqual(await authorizedUpdate.json(), {
+      success: true,
+      data: { isOpen: true },
+    });
+
+    const updatedStatus = await handlers.GET();
+    assert.deepEqual(await updatedStatus.json(), {
+      success: true,
+      data: { isOpen: true },
+    });
+  });
+
+  it("rejects closed registrations before saving or scheduling confirmation email", async () => {
+    const { db, docs } = createInMemoryDb(false);
+    let scheduledEmailCount = 0;
+    let sentEmailCount = 0;
+
+    const result = await submitWinterSchoolRegistration(
+      makeRequest(makeValidPayload()),
+      {
+        getDb: async () => db,
+        scheduleEmail: () => {
+          scheduledEmailCount += 1;
+        },
+        sendEmail: async () => {
+          sentEmailCount += 1;
+          return { success: true };
+        },
+      },
+    );
+
+    assert.equal(result.status, 403);
+    assert.equal(result.body.success, false);
+    assert.equal(docs.length, 0);
+    assert.equal(scheduledEmailCount, 0);
+    assert.equal(sentEmailCount, 0);
+  });
+
+  it("fails closed when registration status cannot be verified", async () => {
+    const { db, docs } = createInMemoryDb(true);
+    let scheduledEmailCount = 0;
+
+    const result = await submitWinterSchoolRegistration(
+      makeRequest(makeValidPayload()),
+      {
+        getDb: async () => db,
+        getRegistrationIsOpen: async () => {
+          throw new Error("database read failed");
+        },
+        scheduleEmail: () => {
+          scheduledEmailCount += 1;
+        },
+      },
+    );
+
+    assert.equal(result.status, 503);
+    assert.equal(result.body.success, false);
+    assert.equal(docs.length, 0);
+    assert.equal(scheduledEmailCount, 0);
+  });
+});
 
 describe("Winter School confirmation email", () => {
   it("counts legacy unsent registrations while excluding canceled and recent records", async () => {
