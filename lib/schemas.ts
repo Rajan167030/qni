@@ -113,6 +113,7 @@ export interface IWinterSchoolRegistration {
     | 'Other';
   howDidYouHearOther?: string;
   additionalComments?: string;
+  status?: WinterSchoolApplicationStatus;
   createdAt: Date | string;
   lastEmailedAt?: Date | string | null;
   emailStatus?: 'sent' | 'not_sent';
@@ -121,7 +122,17 @@ export interface IWinterSchoolRegistration {
   confirmationEmailError?: string;
   emailRetryLockedUntil?: Date | string | null;
   lastEmailError?: string;
+  updatedAt?: Date | string;
 }
+
+export const WINTER_SCHOOL_APPLICATION_STATUSES = [
+  'Pending',
+  'Shortlisted',
+  'Accepted',
+  'Rejected',
+] as const;
+export type WinterSchoolApplicationStatus =
+  (typeof WINTER_SCHOOL_APPLICATION_STATUSES)[number];
 
 // Mongoose Schema Definitions Object for easy Mongoose model instantiation
 export const MongooseSchemaConfigs = {

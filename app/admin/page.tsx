@@ -1236,6 +1236,17 @@ export default function AdminDashboardPage() {
                 {!winterSchoolStats.loaded ? '…' : winterSchoolStats.error ? '!' : winterSchoolStats.total}
               </span>
             </Link>
+
+            <Link
+              href="/admin/winter-school"
+              className="w-full flex items-center justify-between p-3.5 rounded-xl text-sm font-semibold text-indigo-700 dark:text-indigo-400 bg-indigo-500/15 dark:bg-indigo-500/10 hover:bg-indigo-500/25 dark:hover:bg-indigo-500/20 border border-indigo-500/30 dark:border-indigo-500/20 transition-all mt-1"
+            >
+              <div className="flex items-center gap-3">
+                <GraduationCap className="w-4 h-4" />
+                <span>+ Winter School Applications</span>
+              </div>
+              <Sparkles className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           {/* Database Active Status Card */}
