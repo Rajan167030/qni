@@ -4,6 +4,7 @@ import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Caveat, Space_Grotes
 import { Analytics } from '@vercel/analytics/next'
 import { FooterSection } from '@/components/landing/footer-section'
 import { CurtainTransition } from '@/components/ui/curtain-transition'
+import { DiscordPopup } from '@/components/ui/discord-popup'
 import './globals.css'
 
 const instrumentSans = Instrument_Sans({ 
@@ -162,6 +163,7 @@ export default function RootLayout({
         <CurtainTransition />
         {children}
         <FooterSection />
+        <DiscordPopup />
         <Analytics />
       </body>
     </html>
