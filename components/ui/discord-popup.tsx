@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 /**
  * Discord invite popup, shown site-wide (except admin pages).
@@ -12,7 +13,7 @@ import { X } from "lucide-react";
 export const DISCORD_INVITE_URL = "https://discord.gg/z7NbtCn8h";
 
 const STORAGE_KEY = "qng_discord_popup";
-const SHOW_AFTER_MS = 8000;
+const SHOW_AFTER_MS = 2000;
 const SNOOZE_DAYS = 7;
 // Internal tools where the invite would just get in the way.
 const HIDDEN_PATH_PREFIXES = ["/admin", "/dashboard", "/quick-post", "/team-portal"];
@@ -43,6 +44,12 @@ function DiscordLogo({ className }: { className?: string }) {
   );
 }
 
+const PERKS = [
+  "Talk to students, researchers and mentors",
+  "Hear about events and Winter School updates first",
+  "Get help with your quantum questions",
+];
+
 export function DiscordPopup() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
@@ -62,15 +69,6 @@ export function DiscordPopup() {
     return () => window.clearTimeout(timer);
   }, [hiddenHere]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [visible]);
-
   function dismiss() {
     writeState({ dismissedAt: Date.now() });
     setVisible(false);
@@ -81,62 +79,82 @@ export function DiscordPopup() {
     setVisible(false);
   }
 
-  if (!visible) return null;
-
   return (
-    <aside
-      role="dialog"
-      aria-labelledby="discord-popup-title"
-      aria-describedby="discord-popup-desc"
-      className="fixed z-40 bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[360px] rounded-2xl border border-foreground/15 bg-background text-foreground shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-500"
-    >
-      <button
-        type="button"
-        onClick={dismiss}
-        aria-label="Close Discord invite"
-        className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground/60 hover:bg-foreground/10 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <Dialog open={visible} onOpenChange={(open) => !open && dismiss()}>
+      <DialogContent
+        showCloseButton={false}
+        className="gap-0 overflow-hidden rounded-3xl border-0 p-0 sm:max-w-2xl"
       >
-        <X className="h-4 w-4" aria-hidden="true" />
-      </button>
+        {/* Banner */}
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#5865F2] via-[#4752C4] to-[#2B2F8F] px-6 pt-10 pb-9 text-white sm:px-10 sm:pt-12 sm:pb-11">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.9) 1px, transparent 0)",
+              backgroundSize: "22px 22px",
+            }}
+          />
+          <DiscordLogo className="pointer-events-none absolute -right-10 -bottom-12 h-56 w-56 text-white/10 sm:h-72 sm:w-72" />
 
-      <div className="p-5 pr-12">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#5865F2] text-white">
-            <DiscordLogo className="h-6 w-6" />
-          </span>
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-              Community
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Close Discord invite"
+            className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <div className="relative">
+            <span className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#5865F2] shadow-lg sm:h-20 sm:w-20">
+              <DiscordLogo className="h-9 w-9 sm:h-11 sm:w-11" />
+            </span>
+            <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.2em] text-white/75">
+              Quantum Nexus Global · Community
             </p>
-            <h2 id="discord-popup-title" className="font-display text-xl leading-tight">
+            <DialogTitle className="mt-2 font-display text-4xl font-normal leading-[1.05] sm:text-5xl">
               Join us on Discord
-            </h2>
+            </DialogTitle>
+            <DialogDescription className="mt-3 max-w-md text-base leading-relaxed text-white/85 sm:text-lg">
+              The quantum community, live. Free and open to students everywhere.
+            </DialogDescription>
           </div>
         </div>
-        <p id="discord-popup-desc" className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Chat with students, researchers and mentors, get event updates first, and ask your quantum questions.
-        </p>
-      </div>
 
-      <div className="flex items-center gap-2 px-5 pb-5">
-        <a
-          href={DISCORD_INVITE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={joined}
-          className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#5865F2] px-4 text-sm font-semibold text-white hover:bg-[#4752C4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <DiscordLogo className="h-4 w-4" />
-          Join the server
-        </a>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="h-10 rounded-xl px-4 text-sm font-medium text-foreground/70 hover:bg-foreground/5 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Maybe later
-        </button>
-      </div>
-    </aside>
+        {/* Body */}
+        <div className="px-6 py-7 sm:px-10 sm:py-8">
+          <ul className="space-y-3">
+            {PERKS.map((perk) => (
+              <li key={perk} className="flex items-start gap-3 text-sm text-foreground/85 sm:text-base">
+                <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#5865F2]" aria-hidden="true" />
+                <span>{perk}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <a
+              href={DISCORD_INVITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={joined}
+              className="inline-flex h-14 flex-1 items-center justify-center gap-2.5 rounded-2xl bg-[#5865F2] px-6 text-base font-semibold text-white shadow-lg shadow-[#5865F2]/30 hover:bg-[#4752C4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <DiscordLogo className="h-5 w-5" />
+              Join the Discord server
+            </a>
+            <button
+              type="button"
+              onClick={dismiss}
+              className="h-12 rounded-2xl px-5 text-sm font-medium text-foreground/60 hover:bg-foreground/5 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Maybe later
+            </button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
