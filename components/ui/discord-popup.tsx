@@ -1,9 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
-import { Check, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  ArrowUpRight,
+  Atom,
+  CalendarDays,
+  GraduationCap,
+  MessageCircleQuestion,
+  MessagesSquare,
+  Sparkles,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ShimmerLink } from "@/components/ui/shimmer-link";
 
 /**
  * Discord invite popup, shown site-wide (except admin pages).
@@ -17,6 +30,8 @@ const SHOW_AFTER_MS = 2000;
 const SNOOZE_DAYS = 7;
 // Internal tools where the invite would just get in the way.
 const HIDDEN_PATH_PREFIXES = ["/admin", "/dashboard", "/quick-post", "/team-portal"];
+
+const BLURPLE = "#5865F2";
 
 type StoredState = { joined?: boolean; dismissedAt?: number };
 
@@ -44,12 +59,122 @@ function DiscordLogo({ className }: { className?: string }) {
   );
 }
 
-const PERKS = [
-  "Talk to students, researchers and mentors",
-  "Hear about events and Winter School updates first",
-  "Get help with your quantum questions",
+// ─── Orbiting icons around the logo (inspired by Magic UI "Orbiting Circles") ─
+type Orbit = { radius: number; duration: number; reverse?: boolean; icons: ComponentType<{ className?: string }>[] };
+
+const ORBITS: Orbit[] = [
+  { radius: 78, duration: 18, icons: [Atom, MessagesSquare, GraduationCap] },
+  { radius: 128, duration: 28, reverse: true, icons: [CalendarDays, Users, Sparkles, MessageCircleQuestion] },
 ];
 
+function OrbitStage() {
+  return (
+    <div className="relative flex h-full min-h-[240px] w-full items-center justify-center">
+      {ORBITS.map(({ radius, duration, reverse, icons }) => {
+        const spin = `spin ${duration}s linear infinite${reverse ? " reverse" : ""}`;
+        const counter = `spin ${duration}s linear infinite${reverse ? "" : " reverse"}`;
+        return (
+          <div
+            key={radius}
+            aria-hidden="true"
+            className="absolute rounded-full border border-white/10 motion-reduce:[animation:none!important]"
+            style={{ width: radius * 2, height: radius * 2, animation: spin }}
+          >
+            {icons.map((Icon, i) => {
+              const angle = (360 / icons.length) * i;
+              return (
+                <div
+                  key={i}
+                  className="absolute left-1/2 top-1/2"
+                  style={{ transform: `rotate(${angle}deg) translateY(-${radius}px) rotate(-${angle}deg)` }}
+                >
+                  <span
+                    className="-ml-[18px] -mt-[18px] flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.07] text-white/80 backdrop-blur motion-reduce:[animation:none!important]"
+                    style={{ animation: counter }}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+
+      {/* Pulsing logo core */}
+      <div className="relative">
+        <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-[28px] motion-reduce:hidden" style={{ backgroundColor: `${BLURPLE}55` }} />
+        <span
+          className="relative flex h-20 w-20 items-center justify-center rounded-[28px] text-white shadow-[0_0_60px_-5px_rgba(88,101,242,0.9)]"
+          style={{ background: `linear-gradient(145deg, #7983F5, ${BLURPLE} 55%, #3C45C7)` }}
+        >
+          <DiscordLogo className="h-10 w-10" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ─── Notification feed (inspired by Magic UI "Animated List") ─────────────────
+// Illustrates the kinds of things that happen in the server — not live data.
+const FEED = [
+  { icon: CalendarDays, title: "Event announcements", body: "Hear about upcoming talks first", tint: "#E8A93D" },
+  { icon: GraduationCap, title: "Winter School updates", body: "Program news lands here first", tint: "#8B5CF6" },
+  { icon: MessageCircleQuestion, title: "Ask anything quantum", body: "Students and mentors help out", tint: "#22C55E" },
+  { icon: UserPlus, title: "Meet your peers", body: "Students, researchers and mentors", tint: BLURPLE },
+];
+
+function Feed({ active }: { active: boolean }) {
+  const reduce = useReducedMotion();
+  const [count, setCount] = useState(1);
+
+  useEffect(() => {
+    if (!active) return;
+    if (reduce) {
+      setCount(3);
+      return;
+    }
+    setCount(1);
+    const id = window.setInterval(() => setCount((c) => c + 1), 1800);
+    return () => window.clearInterval(id);
+  }, [active, reduce]);
+
+  // Newest on top; cycle through the feed forever, keep three visible.
+  const items = Array.from({ length: Math.min(count, 3) }, (_, i) => {
+    const n = count - 1 - i;
+    return { key: n, ...FEED[n % FEED.length] };
+  });
+
+  return (
+    <ul className="relative flex h-[204px] flex-col gap-2 overflow-hidden" aria-label="What you’ll find in the server">
+      <AnimatePresence initial={false}>
+        {items.map(({ key, icon: Icon, title, body, tint }) => (
+          <motion.li
+            key={key}
+            layout
+            initial={{ opacity: 0, scale: 0.92, y: -12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.92 }}
+            transition={{ type: "spring", stiffness: 350, damping: 32 }}
+            className="flex items-center gap-3 rounded-2xl border border-foreground/10 bg-card p-3 shadow-[0_8px_24px_-16px_rgba(20,20,21,0.35)]"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ backgroundColor: tint }}>
+              <Icon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{title}</p>
+              <p className="truncate text-xs text-muted-foreground">{body}</p>
+            </div>
+            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+          </motion.li>
+        ))}
+      </AnimatePresence>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />
+    </ul>
+  );
+}
+
+// ─── Popup ───────────────────────────────────────────────────────────────────
 export function DiscordPopup() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
@@ -83,75 +208,84 @@ export function DiscordPopup() {
     <Dialog open={visible} onOpenChange={(open) => !open && dismiss()}>
       <DialogContent
         showCloseButton={false}
-        className="gap-0 overflow-hidden rounded-3xl border-0 p-0 sm:max-w-2xl"
+        className="max-h-[92vh] gap-0 overflow-hidden overflow-y-auto rounded-[2rem] border border-white/10 p-0 shadow-[0_40px_120px_-30px_rgba(88,101,242,0.55)] sm:max-w-[860px]"
       >
-        {/* Banner */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-[#5865F2] via-[#4752C4] to-[#2B2F8F] px-6 pt-10 pb-9 text-white sm:px-10 sm:pt-12 sm:pb-11">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-20"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.9) 1px, transparent 0)",
-              backgroundSize: "22px 22px",
-            }}
-          />
-          <DiscordLogo className="pointer-events-none absolute -right-10 -bottom-12 h-56 w-56 text-white/10 sm:h-72 sm:w-72" />
+        <div className="grid sm:grid-cols-[1fr_1.1fr]">
+          {/* ── Left: dark stage with orbiting community ── */}
+          <div className="relative overflow-hidden bg-[#0B0C1A] px-6 py-8 text-white sm:py-10">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(circle at 50% 45%, ${BLURPLE}66, transparent 60%)` }} />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-[0.15]"
+              style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.9) 1px, transparent 0)", backgroundSize: "18px 18px", maskImage: "radial-gradient(circle at center, black, transparent 75%)" }}
+            />
 
-          <button
-            type="button"
-            onClick={dismiss}
-            aria-label="Close Discord invite"
-            className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+            <div className="relative flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-white/60">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
+              Community server
+            </div>
 
-          <div className="relative">
-            <span className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-[#5865F2] shadow-lg sm:h-20 sm:w-20">
-              <DiscordLogo className="h-9 w-9 sm:h-11 sm:w-11" />
-            </span>
-            <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.2em] text-white/75">
-              Quantum Nexus Global · Community
+            <div className="relative -my-2 h-[230px] scale-[0.82] sm:h-[320px] sm:scale-100">
+              <OrbitStage />
+            </div>
+
+            <p className="relative text-center font-mono text-[11px] uppercase tracking-[0.18em] text-white/50">
+              Free · Open to students everywhere
             </p>
-            <DialogTitle className="mt-2 font-display text-4xl font-normal leading-[1.05] sm:text-5xl">
-              Join us on Discord
-            </DialogTitle>
-            <DialogDescription className="mt-3 max-w-md text-base leading-relaxed text-white/85 sm:text-lg">
-              The quantum community, live. Free and open to students everywhere.
-            </DialogDescription>
           </div>
-        </div>
 
-        {/* Body */}
-        <div className="px-6 py-7 sm:px-10 sm:py-8">
-          <ul className="space-y-3">
-            {PERKS.map((perk) => (
-              <li key={perk} className="flex items-start gap-3 text-sm text-foreground/85 sm:text-base">
-                <Check className="mt-0.5 h-5 w-5 shrink-0 text-[#5865F2]" aria-hidden="true" />
-                <span>{perk}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <a
-              href={DISCORD_INVITE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={joined}
-              className="inline-flex h-14 flex-1 items-center justify-center gap-2.5 rounded-2xl bg-[#5865F2] px-6 text-base font-semibold text-white shadow-lg shadow-[#5865F2]/30 hover:bg-[#4752C4] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
-              <DiscordLogo className="h-5 w-5" />
-              Join the Discord server
-            </a>
+          {/* ── Right: copy, feed and CTA ── */}
+          <div className="relative flex flex-col bg-background px-6 py-8 sm:px-9 sm:py-10">
             <button
               type="button"
               onClick={dismiss}
-              className="h-12 rounded-2xl px-5 text-sm font-medium text-foreground/60 hover:bg-foreground/5 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Close Discord invite"
+              className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full border border-foreground/10 text-foreground/60 transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Maybe later
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
+
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Quantum Nexus Global</p>
+            <DialogTitle className="mt-3 font-display text-4xl font-normal leading-[1.02] tracking-tight sm:text-5xl">
+              The quantum community,{" "}
+              <span className="bg-clip-text text-transparent" style={{ backgroundImage: `linear-gradient(90deg, ${BLURPLE}, #8B5CF6)` }}>
+                live.
+              </span>
+            </DialogTitle>
+            <DialogDescription className="mt-3 text-base leading-relaxed text-muted-foreground">
+              Join our Discord to talk quantum, ask questions and never miss an event.
+            </DialogDescription>
+
+            <div className="mt-6">
+              <Feed active={visible} />
+            </div>
+
+            <div className="mt-6 flex flex-col gap-2">
+              <ShimmerLink
+                href={DISCORD_INVITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={joined}
+                background={BLURPLE}
+                shimmerColor="#ffffff"
+                borderRadius="16px"
+                className="h-14 w-full gap-2.5 text-base font-semibold shadow-lg shadow-[#5865F2]/30"
+              >
+                <DiscordLogo className="h-5 w-5" />
+                Join the Discord server
+                <ArrowUpRight className="h-4 w-4" />
+              </ShimmerLink>
+              <button
+                type="button"
+                onClick={dismiss}
+                className="h-11 rounded-2xl text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Maybe later
+              </button>
+            </div>
           </div>
         </div>
       </DialogContent>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X, Calendar, MapPin, Clock, Users, User, ArrowRight, ExternalLink, ChevronRight, Share2, Check } from "lucide-react";
 
-import { EventItem, resolveEventStatus, isRegistrationOpen } from "@/lib/events-store";
+import { EventItem, resolveEventStatus, isRegistrationOpen, formatEventDate } from "@/lib/events-store";
 import { getEventShareUrl } from "@/components/events/event-pass";
 
 export function EventsSection({ initialEvents }: { initialEvents: EventItem[] }) {
@@ -224,7 +224,7 @@ export function EventsSection({ initialEvents }: { initialEvents: EventItem[] })
               <div className="flex items-start justify-between">
                 <div>
                   <div className="font-mono text-xs text-foreground/40 uppercase tracking-wider">
-                    {selectedEvent.month} {selectedEvent.day}, 2026
+                    {formatEventDate(selectedEvent)}
                   </div>
                   <div className="font-mono text-xs text-foreground/50 mt-0.5">
                     {selectedEvent.dayLabel}

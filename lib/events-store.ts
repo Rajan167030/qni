@@ -25,6 +25,9 @@ export interface EventItem {
   status?: 'upcoming' | 'past';
 }
 
+/** The organisation's standing Zoom room, offered when creating events. */
+export const DEFAULT_MEETING_LINK = 'https://us06web.zoom.us/j/88122633436?pwd=P9gCe6qpKaXIfmhRmgjWrMrNMQ0CnI.1';
+
 const STORAGE_KEY = 'qni_events_v4';
 
 // No seed/dummy events — only events created via the admin dashboard should ever appear.
@@ -121,6 +124,14 @@ export function resolveEventStatus(event: EventItem): 'upcoming' | 'past' {
   return 'upcoming';
 }
 
+/** Public date label, e.g. "JAN 15, 2027". The year comes from eventDate, in IST. */
+export function formatEventDate(event: Pick<EventItem, 'month' | 'day' | 'eventDate'>): string {
+  const label = `${event.month} ${event.day}`;
+  if (!event.eventDate) return label;
+  const year = new Date(event.eventDate).toLocaleDateString('en-US', { year: 'numeric', timeZone: 'Asia/Kolkata' });
+  return `${label}, ${year}`;
+}
+
 const MS_PER_HOUR = 60 * 60 * 1000;
 
 /** Formats that involve a physical venue — used to widen the registration cutoff for hackathons. */
@@ -169,4 +180,24 @@ export function createBlankEvent(): EventItem {
     status: 'upcoming',
     createdAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Convert a raw MongoDB event document into a plain EventItem that can be
+ * passed from a Server Component to a Client Component. Drops `_id` (an
+ * ObjectId, which React cannot serialize) and any aggregation helper fields
+ * starting with `_`, and turns Date values into ISO strings.
+ */
+export function serializeEventDoc(doc: Record<string, any>): EventItem {
+  const plain: Record<string, any> = {};
+  for (const [key, value] of Object.entries(doc)) {
+    if (key.startsWith('_')) continue;
+    plain[key] = value instanceof Date ? value.toISOString() : value;
+  }
+  return {
+    ...plain,
+    id: doc.id || String(doc._id),
+    eventDate: doc.eventDate ? new Date(doc.eventDate).toISOString() : doc.eventDate,
+    createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString(),
+  } as EventItem;
 }

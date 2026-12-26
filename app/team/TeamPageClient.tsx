@@ -3,726 +3,385 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Linkedin,
-  Twitter,
-  Mail,
-  Sparkles,
-  UserPlus,
-  X,
-  CheckCircle2,
-  Send,
-} from "lucide-react";
-import { saveJoin } from "@/lib/submissions-store";
+import { ArrowRight, ArrowUpRight, Clock3, Hammer, Linkedin, Twitter, Users, X } from "lucide-react";
+import { Navigation } from "@/components/landing/navigation";
+import { ShimmerLink } from "@/components/ui/shimmer-link";
+import { BorderBeam } from "@/components/ui/border-beam";
 import { getTeamMembers, TeamMember } from "@/lib/team-store";
 
+// IDs of members that have been intentionally removed — block them from
+// re-appearing via the backend even if they exist in MongoDB.
+const REMOVED_IDS = new Set(["saurabh"]);
+
+// Taken from the contributor application (/join-team).
+const CONTRIBUTION_AREAS = [
+  "Programs and events",
+  "Content and education",
+  "Research initiatives",
+  "Technology and website",
+  "Community and outreach",
+  "Partnerships and industry relations",
+  "Media and communication",
+  "Design and creative",
+  "Operations and strategy",
+];
+
+const PERKS = [
+  { icon: Users, title: "Work on real QNG initiatives" },
+  { icon: Hammer, title: "Build demonstrable work" },
+  { icon: Clock3, title: "Choose a flexible schedule" },
+];
+
+function initials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+}
+
+function Avatar({ member, className, sizes }: { member: TeamMember; className?: string; sizes: string }) {
+  if (!member.imageUrl) {
+    return (
+      <div className={`flex items-center justify-center bg-foreground/5 font-display text-5xl text-foreground/30 ${className}`}>
+        {initials(member.name)}
+      </div>
+    );
+  }
+  return (
+    <div className={`relative overflow-hidden ${className}`}>
+      <Image src={member.imageUrl} alt={member.name} fill sizes={sizes} className="object-cover object-top" />
+    </div>
+  );
+}
+
+function MemberCard({ member, index, onOpen }: { member: TeamMember; index: number; onOpen: (m: TeamMember) => void }) {
+  return (
+    <article
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen(member)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(member);
+        }
+      }}
+      aria-label={`View profile of ${member.name}`}
+      style={{ animationDelay: `${index * 80}ms` }}
+      className="group relative cursor-pointer overflow-hidden rounded-3xl border border-foreground/10 bg-card animate-in fade-in slide-in-from-bottom-6 fill-mode-both duration-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-4"
+    >
+      <div className="relative aspect-[4/5]">
+        <div className="absolute inset-0 grayscale transition-all duration-700 group-hover:scale-105 group-hover:grayscale-0">
+          <Avatar member={member} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="h-full w-full" />
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+
+        {member.linkedin && (
+          <a
+            href={member.linkedin}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`${member.name} on LinkedIn`}
+            className="absolute right-4 top-4 flex h-10 w-10 translate-y-1 items-center justify-center rounded-full bg-white/90 text-black opacity-0 shadow-md backdrop-blur transition-all duration-300 hover:bg-white group-hover:translate-y-0 group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <Linkedin className="h-4 w-4 fill-current" />
+          </a>
+        )}
+
+        <div className="absolute inset-x-0 bottom-0 p-6 text-white">
+          {member.role && (
+            <span className="mb-3 inline-block rounded-full border border-white/25 bg-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider backdrop-blur">
+              {member.role.trim()}
+            </span>
+          )}
+          <h3 className="font-display text-3xl leading-tight">{member.name}</h3>
+          <div className="grid grid-rows-[0fr] transition-all duration-500 group-hover:grid-rows-[1fr]">
+            <p className="overflow-hidden text-sm leading-relaxed text-white/75">
+              <span className="block pt-3 line-clamp-3">{member.bio}</span>
+            </p>
+          </div>
+          <span className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-white/60 transition-colors group-hover:text-white">
+            View profile <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export default function TeamPageClient() {
-  const [isVisible, setIsVisible] = useState(false);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
-  const [activeCard, setActiveCard] = useState<string | null>(null);
-  const [selectedTeamMember, setSelectedTeamMember] = useState<{
-    name: string;
-    src: string;
-    role: string;
-    bio: string;
-    linkedin: string;
-    twitter?: string;
-  } | null>(null);
-
-  // Modal State for "Join Team" Form
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    phone: "",
-    company: "",
-    position: "Quantum Developer / Engineer",
-    expertise: "quantum-algorithms",
-    experience: "Intermediate",
-    country: "India",
-    linkedin: "",
-    message: "",
-  });
+  const [selected, setSelected] = useState<TeamMember | null>(null);
 
   useEffect(() => {
-    setIsVisible(true);
-
-    // IDs of members that have been intentionally removed — block them
-    // from re-appearing via the backend even if they exist in MongoDB.
-    const REMOVED_IDS = new Set(["saurabh"]);
-
-    const localMembers = getTeamMembers().filter(
-      (m) => !REMOVED_IDS.has(m.id)
-    );
+    const localMembers = getTeamMembers().filter((m) => !REMOVED_IDS.has(m.id));
     setTeamMembers(localMembers);
 
-    // Merge backend (MongoDB) data with local DEFAULT_TEAM:
-    // - Local members always show as base (raw data)
-    // - Backend members with matching ID update/override the local entry
-    // - Backend-only members (added via admin) are appended
-    // - Removed members are always filtered out regardless of backend state
+    // Merge backend (MongoDB) data with local defaults:
+    // backend entries with a matching ID override, backend-only entries are appended.
     fetch("/api/team")
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
-          const remote: TeamMember[] = data.data
-            .filter((m: any) => {
-              const id = m.id || (m._id ? String(m._id) : "");
-              return !REMOVED_IDS.has(id);
-            })
-            .map((m: any) => ({
-              id: m.id || (m._id ? String(m._id) : Date.now().toString()),
-              name: m.name || "",
-              role: m.role || "",
-              bio: m.bio || "",
-              imageUrl: m.imageUrl || "",
-              linkedin: m.linkedin || "",
-              twitter: m.twitter || "",
-              order: typeof m.order === "number" ? m.order : 99,
-              createdAt: m.createdAt || new Date().toISOString(),
-            }));
-
-          // Start from local (DEFAULT_TEAM) as base — backend updates or appends
-          const merged = [...localMembers];
-          remote.forEach((member) => {
-            const index = merged.findIndex((existing) => existing.id === member.id);
-            if (index >= 0) {
-              // Backend data updates local entry (admin edits take priority)
-              merged[index] = member;
-            } else {
-              // Brand new member added via admin dashboard — append
-              merged.push(member);
-            }
-          });
-          setTeamMembers(merged.sort((a, b) => a.order - b.order));
-        }
+        if (!(data.success && Array.isArray(data.data) && data.data.length > 0)) return;
+        const remote: TeamMember[] = data.data
+          .filter((m: any) => !REMOVED_IDS.has(m.id || (m._id ? String(m._id) : "")))
+          .map((m: any) => ({
+            id: m.id || (m._id ? String(m._id) : Date.now().toString()),
+            name: m.name || "",
+            role: m.role || "",
+            bio: m.bio || "",
+            imageUrl: m.imageUrl || "",
+            linkedin: m.linkedin || "",
+            twitter: m.twitter || "",
+            order: typeof m.order === "number" ? m.order : 99,
+            createdAt: m.createdAt || new Date().toISOString(),
+          }));
+        const merged = [...localMembers];
+        remote.forEach((member) => {
+          const i = merged.findIndex((e) => e.id === member.id);
+          if (i >= 0) merged[i] = member;
+          else merged.push(member);
+        });
+        setTeamMembers(merged.sort((a, b) => a.order - b.order));
       })
       .catch(() => {
         // MongoDB not configured / offline — keep local defaults
       });
   }, []);
 
-  const handleInputChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
-  ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      // 1. Save to Client Local/Session Store for immediate Admin Dashboard reflection
-      saveJoin({
-        fullName: formData.fullName,
-        email: formData.email,
-        phone: formData.phone || "N/A",
-        company: formData.company || "Independent",
-        position: formData.position,
-        expertise: formData.expertise,
-        experience: formData.experience,
-        country: formData.country,
-        message: `${formData.message} ${
-          formData.linkedin ? `[LinkedIn: ${formData.linkedin}]` : ""
-        }`,
-      });
-
-      // 2. Submit to MongoDB / API backend
-      await fetch("/api/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: formData.fullName,
-          fullName: formData.fullName,
-          email: formData.email,
-          phone: formData.phone,
-          company: formData.company,
-          position: formData.position,
-          expertise: formData.expertise,
-          experience: formData.experience,
-          country: formData.country,
-          linkedin: formData.linkedin,
-          message: formData.message,
-        }),
-      }).catch((err) =>
-        console.warn("API POST warn (fallback to local store):", err)
-      );
-
-      setIsSubmitted(true);
-    } catch (err) {
-      console.error("Error submitting team application:", err);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const resetFormModal = () => {
-    setIsModalOpen(false);
-    setIsSubmitted(false);
-    setFormData({
-      fullName: "",
-      email: "",
-      phone: "",
-      company: "",
-      position: "Quantum Developer / Engineer",
-      expertise: "quantum-algorithms",
-      experience: "Intermediate",
-      country: "India",
-      linkedin: "",
-      message: "",
-    });
-  };
+  // Escape closes the profile; lock page scroll while it is open.
+  useEffect(() => {
+    if (!selected) return;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected(null);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [selected]);
 
   return (
-    <main className="relative min-h-screen overflow-x-hidden bg-background">
-      {/* Hero Banner with Gallery Image Background */}
-      <section className="relative h-[55vh] min-h-[440px] flex items-end overflow-hidden">
-        {/* Background image from gallery */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1600&auto=format&fit=crop&q=80"
-          alt="QNG Team Gallery"
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
-        {/* Dark gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
+    <main className="relative min-h-screen overflow-x-clip noise-overlay">
+      <Navigation />
 
-        {/* Hero Content */}
-        <div className="relative z-10 max-w-[1400px] mx-auto px-6 lg:px-12 pb-10 w-full">
-          <div
-            className={`transition-all duration-700 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-6"
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-foreground/70 hover:text-foreground transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back to Home
-              </Link>
-
-              {/* Join Team Button */}
-              <button
-                onClick={() => setIsModalOpen(true)}
-                className="px-6 py-2.5 rounded-full bg-foreground text-background font-medium text-sm flex items-center gap-2 hover:bg-foreground/90 transition-all shadow-lg hover:shadow-xl group"
-              >
-                <UserPlus className="w-4 h-4 text-amber-400 group-hover:rotate-12 transition-transform" />
-                <span>Join Our Team</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 mb-3">
-              <Sparkles className="w-5 h-5 text-amber-400" />
-              <span className="text-xs font-mono tracking-[0.25em] uppercase text-muted-foreground">
-                QNexus Team
-              </span>
-            </div>
-
-            <h1 className="text-4xl lg:text-7xl font-display tracking-tight leading-none mb-4">
-              The People Behind <br />
-              <span className="text-muted-foreground">the Community</span>
+      {/* ── Hero ─────────────────────────────────────────────────────── */}
+      <section className="relative border-b border-foreground/10">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-30">
+          {Array.from({ length: 11 }, (_, i) => (
+            <div key={i} className="absolute inset-y-0 w-px bg-foreground/10" style={{ left: `${8.33 * (i + 1)}%` }} />
+          ))}
+        </div>
+        <div className="relative mx-auto max-w-[1400px] px-6 pb-16 pt-32 lg:px-12 lg:pb-24 lg:pt-40">
+          <span className="inline-flex items-center gap-3 font-mono text-sm text-muted-foreground animate-in fade-in duration-700">
+            <span className="h-px w-8 bg-foreground/30" />
+            The QNexus team
+          </span>
+          <div className="mt-8 flex flex-col justify-between gap-10 lg:flex-row lg:items-end">
+            <h1 className="font-display text-[clamp(3rem,8.5vw,8rem)] leading-[0.9] tracking-tight animate-in fade-in slide-in-from-bottom-4 duration-1000">
+              The people behind
+              <br />
+              <span className="text-muted-foreground">the community.</span>
             </h1>
-
-            <p className="text-base lg:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-              Students and early quantum enthusiasts building a free, student-first community — open to students everywhere.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Team Grid Section — Exactly 4 cards displayed */}
-      <section className="max-w-[1400px] mx-auto px-6 lg:px-12 py-12 lg:py-16">
-        <div className="flex items-center justify-between mb-8 pb-4 border-b border-foreground/10">
-          <div>
-            <h2 className="text-2xl font-display font-semibold">Core Leadership & Team</h2>
-            <p className="text-xs font-mono text-muted-foreground mt-1">
-              Showing key leadership profiles ({teamMembers.length} members)
-            </p>
-          </div>
-
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="text-xs font-mono text-foreground hover:underline flex items-center gap-1.5"
-          >
-            <UserPlus className="w-3.5 h-3.5" /> Apply to join our team →
-          </button>
-        </div>
-
-        {teamMembers.length === 0 ? (
-          <p className="text-muted-foreground text-center py-20 font-mono text-sm">
-            No team members found.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 lg:gap-8">
-            {teamMembers.map((member, index) => {
-              const isRevealed = activeCard === member.id;
-
-              return (
-                <div
-                  key={member.id}
-                  className={`group relative rounded-2xl overflow-hidden border border-foreground/10 bg-foreground/5 cursor-pointer transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl hover:border-foreground/30 ${
-                    isVisible
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-8"
-                  }`}
-                  style={{ transitionDelay: `${index * 80}ms` }}
-                  onClick={() =>
-                    setSelectedTeamMember({
-                      name: member.name,
-                      src: member.imageUrl,
-                      role: member.role,
-                      bio: member.bio,
-                      linkedin: member.linkedin,
-                      twitter: member.twitter,
-                    })
-                  }
-                >
-                  {/* Image Container */}
-                  <div className="relative aspect-[3/4] w-full overflow-hidden">
-                    <Image
-                      src={member.imageUrl}
-                      alt={member.name}
-                      fill
-                      className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                    />
-
-                    {/* Gradient Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-80 group-hover:opacity-20 transition-opacity duration-300" />
-
-                    {/* Glassmorphism Hover / Click Revealing Overlay */}
-                    <div
-                      className={`absolute inset-0 bg-black/80 backdrop-blur-xl border border-white/10 text-white p-6 flex flex-col justify-between transition-all duration-500 shadow-2xl ${
-                        isRevealed
-                          ? "opacity-100 pointer-events-auto"
-                          : "opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto"
-                      }`}
-                    >
-                      <div>
-                        {member.role && (
-                          <span className="inline-block px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider rounded-full bg-white/10 text-white mb-3 border border-white/15">
-                            {member.role}
-                          </span>
-                        )}
-                        <h4 className="text-xl font-display font-medium text-white mb-2 leading-tight">
-                          {member.name}
-                        </h4>
-                        <p className="text-xs text-white/80 leading-relaxed font-sans">
-                          {member.bio}
-                        </p>
-                      </div>
-
-                      <div className="pt-4 border-t border-white/15">
-                        <p className="text-[10px] font-mono uppercase text-white/60 tracking-widest mb-3">
-                          Click to view profile →
-                        </p>
-                        <div className="flex items-center gap-3">
-                          {member.linkedin && (
-                            <a
-                              href={member.linkedin}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="p-2.5 rounded-full bg-white text-black hover:bg-white/90 transition-colors shadow-md flex items-center gap-1.5 font-medium text-xs px-3"
-                              aria-label="LinkedIn"
-                              title="LinkedIn Profile"
-                            >
-                              <Linkedin className="w-4 h-4 fill-current" />
-                              <span>LinkedIn</span>
-                            </a>
-                          )}
-                          {member.twitter && (
-                            <a
-                              href={member.twitter}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors border border-white/10"
-                              aria-label="Twitter"
-                              title="Twitter / X"
-                            >
-                              <Twitter className="w-4 h-4" />
-                            </a>
-                          )}
-                          <a
-                            href={`mailto:rajan.quantumnexusgobal@gmail.com`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="p-2.5 rounded-full bg-white/15 text-white hover:bg-white/25 transition-colors border border-white/10"
-                            aria-label="Email"
-                            title="Send Email"
-                          >
-                            <Mail className="w-4 h-4" />
-                          </a>
-                        </div>
-                      </div>
-                    </div>
+            <div className="max-w-md">
+              <p className="text-lg leading-relaxed text-muted-foreground">
+                Students and early quantum enthusiasts building a free,
+                student-first community, open to students everywhere.
+              </p>
+              {teamMembers.length > 0 && (
+                <div className="mt-6 flex items-center gap-4">
+                  <div className="flex -space-x-3">
+                    {teamMembers.slice(0, 5).map((m) => (
+                      <Avatar
+                        key={m.id}
+                        member={m}
+                        sizes="44px"
+                        className="h-11 w-11 rounded-full border-2 border-background text-sm"
+                      />
+                    ))}
                   </div>
-
-                  {/* Card Footer */}
-                  <div className="p-4 bg-background border-t border-foreground/5 flex items-center justify-between">
-                    <div>
-                      <h3 className="text-base font-display font-medium text-foreground leading-tight">
-                        {member.name}
-                      </h3>
-                      {member.role && (
-                        <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                          {member.role}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {member.linkedin && (
-                        <a
-                          href={member.linkedin}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="p-2 rounded-full bg-foreground/10 hover:bg-foreground/20 text-foreground transition-colors"
-                          title={`LinkedIn profile for ${member.name}`}
-                        >
-                          <Linkedin className="w-3.5 h-3.5 fill-current" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* TEAM APPLICATION MODAL */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
-          onClick={resetFormModal}
-        >
-          <div
-            className="bg-card text-card-foreground border border-foreground/20 w-full max-w-xl rounded-3xl p-6 sm:p-8 shadow-2xl relative my-8 animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={resetFormModal}
-              className="absolute top-5 right-5 w-9 h-9 rounded-full bg-foreground/10 hover:bg-foreground/20 flex items-center justify-center text-foreground transition-colors"
-              aria-label="Close Modal"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {isSubmitted ? (
-              <div className="py-8 text-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center border border-emerald-500/20">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <h3 className="text-2xl font-display font-bold">
-                  Application Submitted!
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
-                  Thank you for applying to join the QNexus team. Your application has been saved and sent to our team for review.
-                </p>
-                <button
-                  onClick={resetFormModal}
-                  className="px-6 py-2.5 rounded-full bg-foreground text-background font-medium text-sm hover:bg-foreground/90 transition-all mt-4"
-                >
-                  Close & Back to Team
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="mb-6">
-                  <span className="text-xs font-mono tracking-widest text-amber-500 uppercase">
-                    Volunteer With Us
-                  </span>
-                  <h3 className="text-2xl lg:text-3xl font-display font-bold text-foreground mt-1">
-                    Join the QNexus Team
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Fill in your details below. Your submission will be stored and reviewed directly by the admin team.
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">{teamMembers.length} people</span> building QNexus
                   </p>
                 </div>
-
-                <form onSubmit={handleFormSubmit} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                        Full Name *
-                      </label>
-                      <input
-                        type="text"
-                        name="fullName"
-                        required
-                        value={formData.fullName}
-                        onChange={handleInputChange}
-                        placeholder="Dr. Sarah Chen"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                        Email Address *
-                      </label>
-                      <input
-                        type="email"
-                        name="email"
-                        required
-                        value={formData.email}
-                        onChange={handleInputChange}
-                        placeholder="sarah@institution.edu"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                        Phone / WhatsApp
-                      </label>
-                      <input
-                        type="text"
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleInputChange}
-                        placeholder="+1 555 123 4567"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                        Company / Institution
-                      </label>
-                      <input
-                        type="text"
-                        name="company"
-                        value={formData.company}
-                        onChange={handleInputChange}
-                        placeholder="IISc / Stanford / TCS"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                        Target Role / Position *
-                      </label>
-                      <input
-                        type="text"
-                        name="position"
-                        required
-                        value={formData.position}
-                        onChange={handleInputChange}
-                        placeholder="Quantum Engineer / Researcher"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                        Primary Expertise
-                      </label>
-                      <select
-                        name="expertise"
-                        value={formData.expertise}
-                        onChange={handleInputChange}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground"
-                      >
-                        <option value="quantum-algorithms">
-                          Quantum Algorithms & VQE
-                        </option>
-                        <option value="quantum-ml">Quantum ML & AI</option>
-                        <option value="quantum-hardware">
-                          Hardware & QPU Simulation
-                        </option>
-                        <option value="software-dev">
-                          Software Engineering & Cloud
-                        </option>
-                        <option value="student-chapter">
-                          Student Chapter Leader
-                        </option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                      LinkedIn or Portfolio URL
-                    </label>
-                    <input
-                      type="url"
-                      name="linkedin"
-                      value={formData.linkedin}
-                      onChange={handleInputChange}
-                      placeholder="https://linkedin.com/in/yourprofile"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground text-xs font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-mono uppercase text-muted-foreground mb-1">
-                      Statement of Interest / Bio *
-                    </label>
-                    <textarea
-                      name="message"
-                      required
-                      rows={3}
-                      value={formData.message}
-                      onChange={handleInputChange}
-                      placeholder="Briefly describe your quantum background, research interests, or contribution goals..."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-foreground/15 bg-background text-sm text-foreground focus:outline-none focus:border-foreground"
-                    />
-                  </div>
-
-                  <div className="pt-2 flex justify-end gap-3">
-                    <button
-                      type="button"
-                      onClick={resetFormModal}
-                      className="px-5 py-2.5 rounded-full border border-foreground/20 hover:bg-foreground/5 text-xs font-medium text-foreground transition-all"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="px-6 py-2.5 rounded-full bg-foreground text-background font-medium text-xs flex items-center gap-2 hover:bg-foreground/90 transition-all disabled:opacity-50"
-                    >
-                      {isSubmitting ? (
-                        <span>Submitting...</span>
-                      ) : (
-                        <>
-                          <Send className="w-3.5 h-3.5" />
-                          <span>Submit Application</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
+              )}
+            </div>
+          </div>
+          <div className="mt-12 flex flex-col gap-4 sm:flex-row">
+            <Link
+              href="/join-team"
+              className="group inline-flex h-14 items-center justify-center gap-2 rounded-full bg-foreground px-8 text-base font-medium text-background transition-colors hover:bg-foreground/90"
+            >
+              Join the team
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <a
+              href="#members"
+              className="inline-flex h-14 items-center justify-center rounded-full border border-foreground/20 px-8 text-base font-medium transition-colors hover:bg-foreground/5"
+            >
+              Meet the team
+            </a>
           </div>
         </div>
-      )}
+      </section>
 
-      {/* TEAM MEMBER PROFILE POPUP MODAL (Testimonial Style) */}
-      {selectedTeamMember && (
+      {/* ── Members ──────────────────────────────────────────────────── */}
+      <section id="members" className="scroll-mt-20 py-24 lg:py-32">
+        <div className="mx-auto max-w-[1400px] px-6 lg:px-12">
+          <div className="mb-12 flex items-end justify-between border-b border-foreground/10 pb-5">
+            <div>
+              <span className="inline-flex items-center gap-3 font-mono text-sm text-muted-foreground">
+                <span className="h-px w-8 bg-foreground/30" />
+                <span className="text-foreground">01</span> Core team
+              </span>
+              <h2 className="mt-4 font-display text-5xl leading-none lg:text-6xl">Meet the team</h2>
+            </div>
+            <span className="hidden font-mono text-sm text-muted-foreground sm:block">
+              {teamMembers.length} member{teamMembers.length !== 1 ? "s" : ""}
+            </span>
+          </div>
+
+          {teamMembers.length === 0 ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="aspect-[4/5] animate-pulse rounded-3xl bg-foreground/5" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {teamMembers.map((m, i) => (
+                <MemberCard key={m.id} member={m} index={i} onOpen={setSelected} />
+              ))}
+            </div>
+          )}
+          <p className="mt-6 text-center font-mono text-xs text-muted-foreground">
+            Hover a card to see more · click to open the full profile
+          </p>
+        </div>
+      </section>
+
+      {/* ── Join CTA ─────────────────────────────────────────────────── */}
+      <section className="border-t border-foreground/10 py-24 lg:py-32">
+        <div className="mx-auto max-w-[1400px] px-6 lg:px-12">
+          <div className="relative overflow-hidden rounded-3xl border border-foreground/20 bg-background/60 shadow-2xl backdrop-blur-2xl">
+            <BorderBeam size={220} duration={12} colorFrom="#141415" colorTo="#8B5CF6" />
+            <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-32 h-80 w-80 rounded-full bg-foreground/10 blur-[120px]" />
+            <div className="relative grid gap-12 px-8 py-16 lg:grid-cols-12 lg:px-16 lg:py-20">
+              <div className="lg:col-span-6">
+                <span className="inline-flex items-center rounded-full border border-foreground/20 bg-foreground/5 px-4 py-1.5 font-mono text-xs uppercase tracking-widest">
+                  Contributor application
+                </span>
+                <h2 className="mt-8 font-display text-4xl leading-[0.95] tracking-tight sm:text-6xl">
+                  Build something
+                  <br />
+                  <span className="text-muted-foreground">useful with us.</span>
+                </h2>
+                <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
+                  Help build the next generation of quantum talent, opportunity
+                  and collaboration. Contributor roles are voluntary.
+                </p>
+                <ul className="mt-8 space-y-3">
+                  {PERKS.map(({ icon: Icon, title }) => (
+                    <li key={title} className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full border border-foreground/15 bg-card">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      {title}
+                    </li>
+                  ))}
+                </ul>
+                <ShimmerLink href="/join-team" className="mt-10 h-14 w-full gap-2 px-8 text-base font-medium sm:w-auto sm:inline-flex">
+                  Apply to contribute
+                  <ArrowUpRight className="h-4 w-4" />
+                </ShimmerLink>
+              </div>
+              <div className="lg:col-span-6">
+                <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Areas you can own</p>
+                <div className="mt-5 flex flex-wrap gap-2.5">
+                  {CONTRIBUTION_AREAS.map((area) => (
+                    <Link
+                      key={area}
+                      href="/join-team"
+                      className="rounded-full border border-foreground/12 bg-card px-4 py-2.5 text-sm transition-all hover:-translate-y-0.5 hover:border-foreground hover:bg-foreground hover:text-background"
+                    >
+                      {area}
+                    </Link>
+                  ))}
+                </div>
+                <p className="mt-8 text-sm text-muted-foreground">
+                  Have a question first?{" "}
+                  <Link href="/contact" className="border-b border-foreground font-medium text-foreground">
+                    Contact us
+                  </Link>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Profile modal ────────────────────────────────────────────── */}
+      {selected && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => setSelectedTeamMember(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/50 p-4 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setSelected(null)}
         >
           <div
-            className="bg-card text-card-foreground border border-border w-full max-w-xl rounded-3xl overflow-hidden shadow-2xl relative animate-in zoom-in-95 duration-200"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Profile of ${selected.name}`}
             onClick={(e) => e.stopPropagation()}
+            className="relative grid max-h-[90vh] w-full max-w-3xl overflow-hidden overflow-y-auto rounded-3xl border border-foreground/10 bg-background shadow-2xl animate-in zoom-in-95 duration-200 sm:grid-cols-5"
           >
-            {/* Close Button */}
             <button
-              onClick={() => setSelectedTeamMember(null)}
-              className="absolute top-5 right-5 z-10 w-10 h-10 rounded-full bg-background/80 hover:bg-background border border-border text-foreground flex items-center justify-center transition-transform hover:scale-105"
+              type="button"
+              onClick={() => setSelected(null)}
+              aria-label="Close profile"
+              className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-foreground/10 bg-background/90 backdrop-blur transition-colors hover:bg-foreground/5"
             >
-              <X className="w-5 h-5" />
+              <X className="h-4 w-4" />
             </button>
-
-            {/* Modal Header Banner */}
-            <div className="relative h-60 sm:h-72 overflow-hidden">
-              <img
-                src={selectedTeamMember.src}
-                alt={selectedTeamMember.name}
-                className="w-full h-full object-cover object-top filter brightness-95"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-card via-card/40 to-transparent" />
-              <div className="absolute bottom-4 left-6 sm:left-8 flex items-center gap-2">
-                <span className="bg-foreground text-background font-mono text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow-md uppercase">
-                  CORE TEAM MEMBER
+            <Avatar member={selected} sizes="(max-width: 640px) 100vw, 320px" className="aspect-[4/5] sm:col-span-2 sm:aspect-auto sm:min-h-[420px]" />
+            <div className="flex flex-col p-8 sm:col-span-3">
+              {selected.role && (
+                <span className="self-start rounded-full bg-foreground px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-background">
+                  {selected.role.trim()}
                 </span>
-                {selectedTeamMember.role && (
-                  <span className="bg-background/90 backdrop-blur-md text-foreground font-mono text-xs font-bold px-3 py-1 rounded-full border border-border shadow-md">
-                    {selectedTeamMember.role}
-                  </span>
+              )}
+              <h3 className="mt-4 font-display text-4xl leading-tight">{selected.name}</h3>
+              <p className="mt-1 font-mono text-xs uppercase tracking-widest text-muted-foreground">QNexus core team</p>
+              {selected.bio && <p className="mt-6 leading-relaxed text-muted-foreground">{selected.bio}</p>}
+              <div className="mt-auto flex flex-wrap gap-2 pt-8">
+                {selected.linkedin && (
+                  <a
+                    href={selected.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-colors hover:bg-foreground/90"
+                  >
+                    <Linkedin className="h-4 w-4 fill-current" /> Connect on LinkedIn
+                  </a>
+                )}
+                {selected.twitter && (
+                  <a
+                    href={selected.twitter}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${selected.name} on X`}
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-foreground/15 transition-colors hover:bg-foreground/5"
+                  >
+                    <Twitter className="h-4 w-4" />
+                  </a>
                 )}
               </div>
             </div>
-
-            {/* Modal Body */}
-            <div className="p-6 sm:p-8 space-y-6">
-              {/* Profile Details */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
-                <div>
-                  <h3 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
-                    {selectedTeamMember.name}
-                  </h3>
-                  {selectedTeamMember.role && (
-                    <p className="text-sm font-medium text-muted-foreground mt-0.5">
-                      {selectedTeamMember.role}
-                    </p>
-                  )}
-                  <p className="text-xs font-mono text-foreground/80 mt-1">
-                    QNexus
-                  </p>
-                </div>
-
-                {/* Social Links Buttons */}
-                <div className="flex items-center gap-2.5">
-                  {selectedTeamMember.linkedin && (
-                    <a
-                      href={selectedTeamMember.linkedin}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-mono text-xs font-semibold shadow-md transition-transform hover:scale-105"
-                    >
-                      <Linkedin className="w-4 h-4" />
-                      <span>LinkedIn</span>
-                    </a>
-                  )}
-                  {selectedTeamMember.twitter && (
-                    <a
-                      href={selectedTeamMember.twitter}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2.5 rounded-full bg-foreground/10 hover:bg-foreground/20 text-foreground transition-transform hover:scale-105"
-                      title="Twitter / X Profile"
-                    >
-                      <Twitter className="w-4 h-4" />
-                    </a>
-                  )}
-                  <a
-                    href="mailto:rajan.quantumnexusgobal@gmail.com"
-                    className="p-2.5 rounded-full bg-foreground/10 hover:bg-foreground/20 text-foreground transition-transform hover:scale-105"
-                    title="Email"
-                  >
-                    <Mail className="w-4 h-4" />
-                  </a>
-                </div>
-              </div>
-
-              {/* Bio & Overview */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-mono uppercase tracking-widest text-muted-foreground">About & Profile</h4>
-                <p className="text-base leading-relaxed text-foreground font-sans">
-                  {selectedTeamMember.bio}
-                </p>
-              </div>
-            </div>
           </div>
         </div>
       )}
-
-      <div className="h-12" />
     </main>
   );
 }

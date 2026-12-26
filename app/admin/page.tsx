@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Eye,
   Sparkles,
+  MessageSquare,
   ShieldCheck,
   X,
   Lock,
@@ -1148,6 +1149,17 @@ export default function AdminDashboardPage() {
             </Link>
 
             <Link
+              href="/admin/event-agent"
+              className="w-full flex items-center justify-between p-3.5 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 dark:bg-emerald-500/10 hover:bg-emerald-500/25 dark:hover:bg-emerald-500/20 border border-emerald-500/30 dark:border-emerald-500/20 transition-all mt-1"
+            >
+              <div className="flex items-center gap-3">
+                <MessageSquare className="w-4 h-4" />
+                <span>Event Listing Agent</span>
+              </div>
+              <Sparkles className="w-3.5 h-3.5" />
+            </Link>
+
+            <Link
               href="/admin/events"
               className="w-full flex items-center justify-between p-3.5 rounded-xl text-sm font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 dark:bg-emerald-500/10 hover:bg-emerald-500/25 dark:hover:bg-emerald-500/20 border border-emerald-500/30 dark:border-emerald-500/20 transition-all mt-1"
             >
@@ -1209,6 +1221,17 @@ export default function AdminDashboardPage() {
               <div className="flex items-center gap-3">
                 <Share2 className="w-4 h-4" />
                 <span>+ Post to All Platforms</span>
+              </div>
+              <Sparkles className="w-3.5 h-3.5" />
+            </Link>
+
+            <Link
+              href="/admin/speakers"
+              className="w-full flex items-center justify-between p-3.5 rounded-xl text-sm font-semibold text-cyan-700 dark:text-cyan-400 bg-cyan-500/15 dark:bg-cyan-500/10 hover:bg-cyan-500/25 dark:hover:bg-cyan-500/20 border border-cyan-500/30 dark:border-cyan-500/20 transition-all mt-1"
+            >
+              <div className="flex items-center gap-3">
+                <UserPlus className="w-4 h-4" />
+                <span>Speakers & Form Link</span>
               </div>
               <Sparkles className="w-3.5 h-3.5" />
             </Link>

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ObjectId } from 'mongodb';
 import { getMongoDbDatabase } from '@/lib/mongodb';
 import { getAttendeeCount, combineAttendeeCount } from '@/lib/attendee-counts';
-import { EventItem } from '@/lib/events-store';
+import { EventItem, serializeEventDoc } from '@/lib/events-store';
 import { EventDetailClient } from './EventDetailClient';
 
 const SITE_URL = 'https://www.quantumnexusglobal.org';
@@ -22,12 +22,7 @@ async function getEventById(id: string): Promise<EventItem | null> {
     const doc = await db.collection('events').findOne(filter);
     if (!doc) return null;
 
-    return {
-      ...(doc as any),
-      id: (doc as any).id || String((doc as any)._id),
-      eventDate: (doc as any).eventDate ? new Date((doc as any).eventDate).toISOString() : (doc as any).eventDate,
-      createdAt: (doc as any).createdAt ? new Date((doc as any).createdAt).toISOString() : new Date().toISOString(),
-    } as EventItem;
+    return serializeEventDoc(doc);
   } catch {
     return null;
   }

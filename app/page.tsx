@@ -8,9 +8,11 @@ import { SpeakersSection } from "@/components/landing/speakers-section";
 import { GallerySection } from "@/components/landing/gallery-section";
 import { TestimonialsSection } from "@/components/landing/testimonials-section";
 import { CtaSection } from "@/components/landing/cta-section";
+import { YouTubeSection } from "@/components/landing/youtube-section";
+import { fetchYouTubeVideos } from "@/lib/youtube";
 import { getMongoDbDatabase } from "@/lib/mongodb";
 import { getAttendeeCountMap, combineAttendeeCount } from "@/lib/attendee-counts";
-import { EventItem } from "@/lib/events-store";
+import { EventItem, serializeEventDoc } from "@/lib/events-store";
 
 // Event data does not need second-level freshness. A ten-minute window keeps
 // the public page fast without repeatedly regenerating the page under traffic.
@@ -21,12 +23,7 @@ async function fetchEvents(): Promise<EventItem[]> {
     const db = await getMongoDbDatabase();
     if (!db) return [];
     const docs = await db.collection('events').find({}).sort({ eventDate: 1 }).toArray();
-    const events = docs.map((doc: any) => ({
-      ...doc,
-      id: doc.id || String(doc._id),
-      eventDate: doc.eventDate ? new Date(doc.eventDate).toISOString() : doc.eventDate,
-      createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString(),
-    })) as EventItem[];
+    const events = docs.map((doc: any) => serializeEventDoc(doc));
 
     // Add live registrations on top of the admin-set seed number — never drops below it.
     const countMap = await getAttendeeCountMap(events.map((e) => e.id));
@@ -39,13 +36,14 @@ async function fetchEvents(): Promise<EventItem[]> {
 }
 
 export default async function Home() {
-  const events = await fetchEvents();
+  const [events, videos] = await Promise.all([fetchEvents(), fetchYouTubeVideos()]);
   return (
     <main className="relative min-h-screen overflow-x-hidden noise-overlay">
       <Navigation />
       <HeroSection />
       <FeaturesSection />
       <EventsSection initialEvents={events} />
+      <YouTubeSection videos={videos} />
       <InfrastructureSection />
       <MetricsSection />
       <SpeakersSection />

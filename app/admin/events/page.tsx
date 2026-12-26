@@ -24,7 +24,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getEvents, saveEvent, deleteEvent, createBlankEvent, EventItem, resolveEventStatus, isRegistrationOpen } from "@/lib/events-store";
+import { getEvents, saveEvent, deleteEvent, createBlankEvent, EventItem, resolveEventStatus, isRegistrationOpen, DEFAULT_MEETING_LINK } from "@/lib/events-store";
 
 const CATEGORIES = ["Workshop", "Hackathon", "Seminar", "Panel", "Conference", "Webinar", "Reading Group"];
 const BADGES = ["In person", "Online", "Flagship", "Enterprise", "Hybrid"];
@@ -47,7 +47,7 @@ function emptyForm() {
     description: "",
     fullDescription: "",
     imageUrl: "",
-    meetingLink: "https://us06web.zoom.us/j/88122633436?pwd=P9gCe6qpKaXIfmhRmgjWrMrNMQ0CnI.1",
+    meetingLink: DEFAULT_MEETING_LINK,
     calendarLink: "https://calendar.app.google/v5w4Jrh5e4AfGyzF8",
     status: "upcoming" as "upcoming" | "past",
   };
@@ -246,6 +246,11 @@ export default function AdminEventsPage() {
             <Link href="/events" target="_blank">
               <Button size="sm" variant="outline" className="rounded-full text-xs gap-1.5">
                 View Public Events →
+              </Button>
+            </Link>
+            <Link href="/admin/event-agent">
+              <Button size="sm" variant="outline" className="rounded-full text-xs gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" /> Use the agent
               </Button>
             </Link>
             <Button

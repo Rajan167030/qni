@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, User, Mail, Phone, Building2, GraduationCap, ArrowRight, MessageCircle } from 'lucide-react';
 
-import { getEvents, EventItem, isRegistrationOpen, resolveEventStatus } from '@/lib/events-store';
+import { getEvents, EventItem, isRegistrationOpen, resolveEventStatus, formatEventDate } from '@/lib/events-store';
 import { saveRegistration } from '@/lib/submissions-store';
 import { saveUserIdentity, generateToken } from '@/lib/user-identity';
 import { getSettings, SiteSettings } from '@/lib/settings-store';
@@ -133,7 +133,7 @@ export default function EventRegisterPage({ params }: { params: Promise<{ id: st
                   eventId: eventId || '',
                   eventTitle: event?.title || 'Quantum Event',
                   attendeeName: form.name,
-                  date: event?.month && event?.day ? `${event.month} ${event.day}, 2026` : undefined,
+                  date: event?.month && event?.day ? formatEventDate(event) : undefined,
                   time: event?.time,
                   location: event?.location,
                   calendarLink: event?.calendarLink,

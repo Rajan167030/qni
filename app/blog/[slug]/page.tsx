@@ -62,7 +62,7 @@ export default function SingleBlogPostPage() {
 
         if (resPost.status === 'fulfilled' && resPost.value?.success && resPost.value?.data) {
           currentPost = resPost.value.data;
-          setPost(currentPost);
+          setPost(resPost.value.data);
         }
 
         if (resAll.status === 'fulfilled' && resAll.value?.success && Array.isArray(resAll.value?.data)) {

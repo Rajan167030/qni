@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, MapPin, Calendar, Users, Clock, Linkedin, User, Video } from 'lucide-react';
 
-import { EventItem, resolveEventStatus, isRegistrationOpen } from '@/lib/events-store';
+import { EventItem, resolveEventStatus, isRegistrationOpen, formatEventDate } from '@/lib/events-store';
 import { getLinkedInShareUrl } from '@/components/events/event-pass';
 import { getSpeakerPhoto } from '@/lib/speaker-photos';
 
@@ -39,7 +39,7 @@ export function EventDetailClient({ event }: { event: EventItem | null }) {
       {/* Header Navigation */}
       <div className="border-b border-foreground/10 sticky top-0 z-40 bg-background/95 backdrop-blur-sm">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-12 py-4 flex items-center gap-4">
-          <Link href="/" className="inline-flex items-center gap-2 hover:text-foreground/70 transition-colors">
+          <Link href="/events" className="inline-flex items-center gap-2 hover:text-foreground/70 transition-colors">
             <ArrowLeft className="w-4 h-4" />
             Back to events
           </Link>
@@ -73,7 +73,7 @@ export function EventDetailClient({ event }: { event: EventItem | null }) {
               <Calendar className="w-5 h-5 text-cyan-600 mt-1 flex-shrink-0" />
               <div>
                 <p className="text-xs font-mono text-foreground/40 uppercase tracking-wider mb-1">Date</p>
-                <p className="text-foreground font-medium">{event.month} {event.day}, 2026</p>
+                <p className="text-foreground font-medium">{formatEventDate(event)}</p>
                 <p className="text-sm text-foreground/60">{event.dayLabel}</p>
               </div>
             </div>

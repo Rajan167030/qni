@@ -1,6 +1,6 @@
 import { getMongoDbDatabase } from '@/lib/mongodb';
 import { getAttendeeCountMap, combineAttendeeCount } from '@/lib/attendee-counts';
-import { EventItem } from '@/lib/events-store';
+import { EventItem, serializeEventDoc } from '@/lib/events-store';
 import EventsListClient from './EventsListClient';
 
 // Event data does not need second-level freshness. A ten-minute window keeps
@@ -38,12 +38,7 @@ async function fetchEvents(): Promise<EventItem[]> {
     const past     = docs.filter((d: any) => d._isPast === 1).reverse();
     const sorted   = [...upcoming, ...past];
 
-    const events = sorted.map((doc: any) => ({
-      ...doc,
-      id: doc.id || String(doc._id),
-      eventDate: doc.eventDate ? new Date(doc.eventDate).toISOString() : doc.eventDate,
-      createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString(),
-    })) as EventItem[];
+    const events = sorted.map((doc: any) => serializeEventDoc(doc));
 
     // Add live registrations on top of the admin-set seed number — never drops below it.
     const countMap = await getAttendeeCountMap(events.map((e) => e.id));
