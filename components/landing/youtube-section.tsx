@@ -85,7 +85,7 @@ export function YouTubeSection({ videos }: { videos: YouTubeVideo[] }) {
               On YouTube
             </span>
             <h2
-              className={`font-display text-4xl tracking-tight transition-all duration-700 lg:text-6xl ${
+              className={`font-display text-3xl tracking-tight transition-all duration-700 sm:text-4xl lg:text-6xl ${
                 isVisible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
               }`}
             >
@@ -144,13 +144,15 @@ export function YouTubeSection({ videos }: { videos: YouTubeVideo[] }) {
                         <Play className="ml-1 h-8 w-8 fill-current" />
                       </span>
                     </span>
-                    <span className="absolute inset-x-0 bottom-0 p-6 text-left text-white sm:p-8">
-                      {meta && <span className="font-mono text-xs uppercase tracking-widest text-white/70">{meta}</span>}
-                      <span className="mt-2 block font-display text-2xl leading-tight sm:text-4xl">{active.title}</span>
-                    </span>
                   </button>
                 )}
               </div>
+              {!playing && (
+                <div className="border-t border-white/10 bg-black/80 p-4 text-left text-white">
+                  {meta && <p className="font-mono text-xs uppercase tracking-widest text-white/70">{meta}</p>}
+                  <p className="mt-2 font-display text-base leading-snug">{active.title}</p>
+                </div>
+              )}
             </div>
           </div>
 
